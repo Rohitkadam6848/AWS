@@ -80,6 +80,10 @@ export interface User {
     email: boolean;
     priceDrops: boolean;
     nearbySurplus: boolean;
+    orderUpdates?: boolean;
+    donationAlerts?: boolean;
+    chatMessages?: boolean;
+    supportUpdates?: boolean;
   };
   addresses: UserAddress[];
   favorites: string[];
@@ -271,8 +275,8 @@ export interface Order {
 export interface PickupToken {
   code: string;
   otp: string;
-  type: 'TAKEAWAY' | 'NGO_DONATION';
-  referenceId: string; // orderId or claimId
+  type: 'TAKEAWAY' | 'NGO_DONATION' | 'NGO_OFFER';
+  referenceId: string; // orderId, claimId, or offerId
   sellerId: string;
   holderId: string;
   used: boolean;
@@ -311,7 +315,9 @@ export interface DeliveryLocationRecord {
 
 export interface DeliveryJob {
   id: string;
-  orderId: string;
+  orderId: string; // orderId or donation offerId
+  offerId?: string;
+  jobType?: 'ORDER' | 'DONATION_OFFER';
   sellerId: string;
   sellerName: string;
   customerId: string;
@@ -408,14 +414,15 @@ export interface Coupon {
 }
 
 export interface ImpactRecord {
-  id: string; // Deterministic: IMPACT#ORDER#<id> or IMPACT#DONATION#<id>
-  sourceType: 'ORDER' | 'DONATION';
+  id: string; // Deterministic: IMPACT#ORDER#<id> or IMPACT#DONATION#<id> or IMPACT#OFFER#<id>
+  sourceType: 'ORDER' | 'DONATION' | 'DONATION_OFFER';
   sourceId: string;
   channel: 'SOLD' | 'DONATED';
   customerId?: string;
   sellerId: string;
   festivalId?: string;
   ngoId?: string;
+  requestId?: string;
   mealsRescued: number;
   customerSavingsInr: number;
   sellerRecoveredInr: number;
@@ -436,36 +443,147 @@ export interface SafetyComplaint {
   createdAt: string;
 }
 
+export type NotificationPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
 export interface NotificationItem {
   id: string;
-  userId: string;
-  type:
-    | 'ORDER'
-    | 'PRICE_DROP'
-    | 'DONATION'
-    | 'SAFETY_RECALL'
-    | 'VERIFICATION'
-    | 'CHAT'
-    | 'SUPPORT'
-    | 'REFUND'
-    | 'DELIVERY'
-    | 'SYSTEM';
+  recipientUserId: string;
+  userId: string; // Backward-compatible mirror of recipientUserId
+  recipientRole: UserRole;
+  senderUserId?: string;
+  type: string;
   title: string;
   message: string;
-  read: boolean;
-  metadata?: Record<string, unknown>;
+  resourceType?: string;
+  resourceId?: string;
+  actionUrl?: string;
+  priority: NotificationPriority;
+  isRead: boolean;
+  read: boolean; // Backward-compatible mirror of isRead
+  readAt?: string;
   createdAt: string;
+  expiresAt?: string;
+  deduplicationKey?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export type FoodRequestStatus =
+  | 'OPEN'
+  | 'PARTIALLY_COMMITTED'
+  | 'FULLY_COMMITTED'
+  | 'FULFILLED'
+  | 'EXPIRED'
+  | 'CANCELLED';
+
+export type DonationFulfillmentMethod =
+  | 'NGO_SELF_PICKUP'
+  | 'RESTAURANT_DELIVERY'
+  | 'FEASTSAVE_DELIVERY_PARTNER';
+
+export interface FoodRequest {
+  id: string;
+  ngoId: string;
+  ngoName: string;
+  ngoVerified: boolean;
+  createdBy: string; // ngoOwnerId
+  title: string;
+  description: string;
+  beneficiaryCount: number;
+  requestedMealQuantity: number;
+  committedMealQuantity: number;
+  receivedMealQuantity: number;
+  remainingUncommittedQuantity: number;
+  foodCategory: string;
+  dietaryPreference: DietaryType | 'ANY';
+  allergenRestrictions: string[];
+  urgencyLevel: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  requiredBefore: string;
+  collectionAddress: string;
+  city: string;
+  area: string;
+  latitude: number;
+  longitude: number;
+  maximumCollectionDistance: number;
+  storageCapacity: number;
+  storageConditions: StorageCondition[];
+  transportationAvailable: boolean;
+  preferredFulfillmentMethod: DonationFulfillmentMethod;
+  contactPreference: string;
+  status: FoodRequestStatus;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+}
+
+export type DonationOfferStatus =
+  | 'PENDING'
+  | 'ACCEPTED'
+  | 'REJECTED'
+  | 'WITHDRAWN'
+  | 'READY_FOR_PICKUP'
+  | 'PICKED_UP'
+  | 'IN_TRANSIT'
+  | 'COLLECTED'
+  | 'DELIVERED'
+  | 'CANCELLED'
+  | 'EXPIRED';
+
+export interface BatchAllocation {
+  listingId?: string;
+  batchId: string;
+  quantity: number;
+}
+
+export interface DonationOffer {
+  id: string;
+  requestId: string;
+  ngoId: string;
+  ngoOwnerId: string;
+  ngoName: string;
+  sellerId: string;
+  sellerOwnerId: string;
+  sellerName: string;
+  sellerType: 'RESTAURANT' | 'FESTIVAL';
+  foodListingIds: string[];
+  batchAllocations: BatchAllocation[];
+  offeredQuantity: number;
+  acceptedQuantity: number;
+  fulfilledQuantity: number;
+  foodDescription: string;
+  dietaryType: DietaryType;
+  preparedAt: string;
+  storageCondition: StorageCondition;
+  ingredients: string[];
+  allergens: string[];
+  packagingInfo: string;
+  safeConsumptionDeadline: string;
+  latestPickupTime: string;
+  fulfillmentMethod: DonationFulfillmentMethod;
+  scheduledCollectionAt?: string;
+  estimatedArrivalTime?: string;
+  offerExpiresAt: string;
+  status: DonationOfferStatus;
+  deliveryId?: string;
+  conversationId?: string;
+  qrTokenCode?: string;
+  otp?: string;
+  proofNote?: string;
+  idempotencyKey: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
 }
 
 export interface Conversation {
   id: string;
-  orderId: string;
+  orderId: string; // orderId or donation offerId
+  offerId?: string;
   deliveryId?: string;
-  customerId: string;
+  customerId: string; // customerId or ngoOwnerId
   customerName: string;
   deliveryPartnerId: string;
   deliveryPartnerName: string;
-  conversationType: 'CUSTOMER_DELIVERY';
+  conversationType: 'CUSTOMER_DELIVERY' | 'NGO_DELIVERY';
   status: 'ACTIVE' | 'CLOSED' | 'REVOKED';
   lastMessageAt?: string;
   createdAt: string;

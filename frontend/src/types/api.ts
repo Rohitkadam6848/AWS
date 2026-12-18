@@ -197,6 +197,7 @@ export interface DeliveryJob {
   pickupOtp: string;
   deliveryOtp: string;
   status: string;
+  safetyDelayAlert?: { triggeredAt: string; reason: string } | null;
 }
 
 export interface DonationClaim {

@@ -11,9 +11,11 @@ import {
   DeliveryLocationRecord,
   DeliveryPartnerProfile,
   DonationClaim,
+  DonationOffer,
   FestivalEvent,
   FoodBatch,
   FoodListing,
+  FoodRequest,
   ImpactRecord,
   NGOProfile,
   NotificationItem,
@@ -44,6 +46,8 @@ export interface DatabaseState {
   deliveries: Record<string, DeliveryJob>;
   ngos: Record<string, NGOProfile>;
   donationClaims: Record<string, DonationClaim>;
+  foodRequests: Record<string, FoodRequest>;
+  donationOffers: Record<string, DonationOffer>;
   payments: Record<string, PaymentRecord>;
   processedWebhooks: Record<string, boolean>;
   coupons: Record<string, Coupon>;
@@ -77,6 +81,8 @@ function emptyState(): DatabaseState {
     deliveries: {},
     ngos: {},
     donationClaims: {},
+    foodRequests: {},
+    donationOffers: {},
     payments: {},
     processedWebhooks: {},
     coupons: {},

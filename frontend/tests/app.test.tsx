@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { store } from '../src/store/store';
 
-describe('FeastSave Frontend Smoke Tests', () => {
-  it('renders FeastSave branding, navigation, and Christmas showcase banner', async () => {
+describe('FeastSave Redesigned Frontend Smoke Tests', () => {
+  it('renders single-row navbar, redesigned hero, categories, and FeastSave Assist trigger', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
@@ -16,6 +16,7 @@ describe('FeastSave Frontend Smoke Tests', () => {
           data: {
             listings: [],
             restaurants: [],
+            menuItems: [],
             measured: {
               totalMealsRescued: 100,
               mealsSold: 15,
@@ -47,8 +48,12 @@ describe('FeastSave Frontend Smoke Tests', () => {
     );
 
     expect(screen.getAllByText(/FeastSave/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Save Food\. Save Money\. Celebrate Responsibly\./i).length).toBeGreaterThan(0);
-    expect(await screen.findByText(/Pune Christmas Eve Community Gala/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /Good Food\. Great Prices\. Zero Waste\./i })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Christmas Feast Rescue — Celebrate More, Waste Less\./i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Open FeastSave Assist/i)).toBeInTheDocument();
+    expect(await screen.findByText(/What’s on your mind\?/i)).toBeInTheDocument();
     expect(configureStore).toBeDefined();
   });
 });

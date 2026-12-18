@@ -1,7 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { AlertTriangle, CheckCircle2, Clock, XCircle } from 'lucide-react';
+import {
+  FiAlertTriangle,
+  FiCheckCircle,
+  FiClock,
+  FiHeadphones,
+  FiNavigation,
+  FiXCircle,
+} from 'react-icons/fi';
 import { useSelector } from 'react-redux';
+import { Link } from 'react-router-dom';
 import { apiRequest } from '../services/api';
 import { RootState } from '../store/store';
 import { Order } from '../types/api';
@@ -60,34 +68,52 @@ export const OrdersPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
-      <h1 className="font-display text-3xl font-extrabold text-ink">My Orders & Takeaway QR Passes</h1>
-      {msg && <div className="rounded-xl bg-primary-light p-3 text-sm font-semibold text-primary-dark">{msg}</div>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-extrabold text-ink">
+          My Orders & Live Tracking
+        </h1>
+        <Link
+          to="/support"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-ink hover:border-primary"
+        >
+          <FiHeadphones className="h-4 w-4 text-primary" /> Help & Support Tickets
+        </Link>
+      </div>
+
+      {msg && (
+        <div className="rounded-xl bg-primary-light p-3 text-xs font-semibold text-primary-dark">
+          {msg}
+        </div>
+      )}
 
       {loading ? (
-        <div className="text-sm text-ink/60">Loading orders...</div>
+        <div className="text-sm text-muted">Loading orders...</div>
       ) : orders.length === 0 ? (
-        <div className="rounded-2xl bg-white p-8 text-center text-sm text-ink/60">No orders yet.</div>
+        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-sm text-muted">
+          No orders yet.
+        </div>
       ) : (
         <div className="space-y-4">
           {orders.map((order) => (
             <div
               key={order.id}
-              className="rounded-2xl border border-emerald-950/10 bg-white p-5 shadow-sm"
+              className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3">
                 <div>
                   <span className="text-xs font-bold text-primary">{order.id}</span>
                   <h2 className="font-display text-lg font-bold">{order.sellerName}</h2>
-                  <p className="text-xs text-ink/60">
-                    {order.fulfillmentType} • {order.orderType} • {new Date(order.createdAt).toLocaleString()}
+                  <p className="text-xs text-muted">
+                    {order.fulfillmentType} • {order.orderType} •{' '}
+                    {new Date(order.createdAt).toLocaleString()}
                   </p>
                 </div>
                 <div className="text-right">
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-900">
                     {order.status === 'DELIVERED' || order.status === 'COLLECTED' ? (
-                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <FiCheckCircle className="h-3.5 w-3.5" />
                     ) : (
-                      <Clock className="h-3.5 w-3.5" />
+                      <FiClock className="h-3.5 w-3.5" />
                     )}
                     {order.status}
                   </span>
@@ -105,26 +131,40 @@ export const OrdersPage: React.FC = () => {
                       <span className="font-semibold">₹{it.unitLockedPrice * it.quantity}</span>
                     </div>
                   ))}
-                  <div className="pt-2 text-[11px] text-ink/60">
+                  <div className="pt-2 text-[11px] text-muted">
                     Payment: {order.paymentMethod} ({order.paymentStatus})
                   </div>
                   <div className="flex flex-wrap gap-2 pt-3">
+                    {order.fulfillmentType === 'DELIVERY' && (
+                      <Link
+                        to={`/orders/${order.id}/track`}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-white hover:bg-primary-dark"
+                      >
+                        <FiNavigation className="h-3.5 w-3.5" /> Live Track & Chat
+                      </Link>
+                    )}
+                    <Link
+                      to="/support"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-ink hover:border-primary"
+                    >
+                      <FiHeadphones className="h-3.5 w-3.5 text-secondary" /> Need Help
+                    </Link>
                     {['PENDING_PAYMENT', 'CONFIRMED', 'ACCEPTED'].includes(order.status) && (
                       <button
                         type="button"
                         onClick={() => handleCancel(order.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                        className="inline-flex items-center gap-1 rounded-xl border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
                       >
-                        <XCircle className="h-3.5 w-3.5" /> Cancel & Release Stock
+                        <FiXCircle className="h-3.5 w-3.5" /> Cancel & Release Stock
                       </button>
                     )}
                     {order.orderType !== 'REGULAR' && order.items[0] && (
                       <button
                         type="button"
                         onClick={() => handleReportSafety(order.items[0].itemId, order.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-amber-200 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50"
+                        className="inline-flex items-center gap-1 rounded-xl border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50"
                       >
-                        <AlertTriangle className="h-3.5 w-3.5" /> Report Safety Issue
+                        <FiAlertTriangle className="h-3.5 w-3.5" /> Report Safety Issue
                       </button>
                     )}
                   </div>
@@ -143,7 +183,7 @@ export const OrdersPage: React.FC = () => {
                     <div className="mt-2 text-xs font-bold text-primary-dark">
                       OTP: {order.pickupOtp}
                     </div>
-                    <div className="text-[10px] text-ink/60">{order.pickupTokenCode}</div>
+                    <div className="text-[10px] text-muted">{order.pickupTokenCode}</div>
                   </div>
                 )}
               </div>

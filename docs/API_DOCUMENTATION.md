@@ -92,3 +92,27 @@ Error format:
 - `GET /admin/overview`, `GET /admin/verifications`, `PATCH /admin/verifications/:type/:id`, `GET /admin/audit-logs`, `POST /admin/coupons`
 - `POST /ml/forecast-surplus` — Proxy/integrate with Python FastAPI surplus prediction engine (with statistical fallback if ML service offline)
 - `GET /api/v1/docs/openapi.json` — OpenAPI 3.0 JSON specification
+
+### 11. Live Delivery Tracking (`/api/v1/orders`, `/api/v1/deliveries`)
+- `GET /orders/:orderId/tracking` — Authorized tracking snapshot, route, ETA, stale GPS flag, and safety delay alerts (live GPS hidden once completed/cancelled)
+- `POST /deliveries/:deliveryId/location` — Assigned delivery partner shares GPS coordinates (validated & broadcast over Socket.IO)
+- `GET /deliveries/:deliveryId/location` — Latest authorized GPS location
+- `GET /deliveries/:deliveryId/route` — Simulated Pune road route or configured Amazon Location Service route
+- `POST /delivery/:id/reassign` — Admin reassigns delivery & immediately revokes previous partner chat/tracking access
+
+### 12. Real-Time Conversations & Chat (`/api/v1/conversations`)
+- `GET /conversations` — List active conversations with unread counts
+- `GET /conversations/:conversationId/messages` — Paginated persistent message history
+- `POST /conversations/:conversationId/messages` — Send message/quick-reply/image (idempotent `clientMessageId`)
+- `PATCH /conversations/:conversationId/read` — Mark unread messages as read
+
+### 13. FeastSave Assist AI Support, Evidence & Refunds (`/api/v1/support`, `/api/v1/admin/support`)
+- `POST /support/assistant/chat` — FeastSave Assist (Amazon Bedrock / rule-fallback) with ownership-restricted tools
+- `GET /support/assistant/history` — Assistant chat history
+- `GET /support/orders` — Customer's authorized orders for support selection
+- `POST /support/tickets`, `GET /support/tickets`, `GET /support/tickets/:ticketId` — Support ticket lifecycle
+- `POST /support/tickets/:ticketId/evidence` — Private image evidence upload (MIME & size validated)
+- `POST /support/tickets/:ticketId/refund-request`, `POST /support/tickets/:ticketId/replacement-request`, `POST /support/tickets/:ticketId/escalate`
+- `POST /seller/support/tickets/:ticketId/respond` — Restaurant responds to complaints on its own orders
+- `POST /admin/support/tickets/:ticketId/resolve` — Admin approves policy-validated refunds/resolutions
+- `PATCH /notifications/:id/read`, `PATCH /notifications/read-all` — Mark notifications read

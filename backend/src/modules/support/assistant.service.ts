@@ -50,8 +50,14 @@ function classifyComplaint(message: string): {
       safetyRisk: true,
     };
   }
-  if (/(chicken|beef|pork|egg|non-veg|non veg|meat).*(veg|paneer|jain)|(wrong food|wrong dish|wrong item|received .* instead)/i.test(m)) {
-    const dietaryRisk = /(chicken|non-veg|meat).*(paneer|veg|jain)/i.test(m);
+  const hasNonVeg = /(chicken|beef|pork|mutton|fish|egg|non-veg|non veg|meat)/i.test(m);
+  const hasVeg = /(paneer|veg|vegetarian|vegan|jain|tofu)/i.test(m);
+  const isWrongFood =
+    (hasNonVeg && hasVeg) ||
+    /(wrong food|wrong dish|wrong item|wrong order|different item|received .* instead|but received)/i.test(m);
+
+  if (isWrongFood) {
+    const dietaryRisk = hasNonVeg && hasVeg;
     return {
       category: dietaryRisk ? 'INCORRECT_DIETARY' : 'WRONG_FOOD',
       priority: dietaryRisk ? 'CRITICAL' : 'HIGH',

@@ -1,7 +1,7 @@
 import { Server as SocketIOServer } from 'socket.io';
 import { DatabaseState } from '../db/localStore.js';
-import { generateId, nowIso } from '../shared/utils.js';
-import { NotificationItem } from '../types/domain.js';
+import { createNotificationInTransaction } from '../modules/notifications/notification.service.js';
+import { NotificationItem, NotificationPriority, UserRole } from '../types/domain.js';
 
 let ioInstance: SocketIOServer | null = null;
 
@@ -23,21 +23,38 @@ export function emitToUser(userId: string, event: string, payload: unknown) {
   emitToRoom(`user:${userId}`, event, payload);
 }
 
+/**
+ * Backward-compatible wrapper routing all notification creation through NotificationService.
+ */
 export function createAndPushNotification(
   draft: DatabaseState,
-  input: Omit<NotificationItem, 'id' | 'read' | 'createdAt'>
-): NotificationItem {
-  const notif: NotificationItem = {
-    id: generateId('notif'),
-    userId: input.userId,
+  input: {
+    userId: string;
+    recipientRole?: UserRole;
+    senderUserId?: string;
+    type: string;
+    title: string;
+    message: string;
+    resourceType?: string;
+    resourceId?: string;
+    actionUrl?: string;
+    priority?: NotificationPriority;
+    deduplicationKey?: string;
+    metadata?: Record<string, unknown>;
+  }
+): NotificationItem | null {
+  return createNotificationInTransaction(draft, {
+    recipientUserId: input.userId,
+    recipientRole: input.recipientRole,
+    senderUserId: input.senderUserId,
     type: input.type,
     title: input.title,
     message: input.message,
-    read: false,
+    resourceType: input.resourceType,
+    resourceId: input.resourceId,
+    actionUrl: input.actionUrl,
+    priority: input.priority,
+    deduplicationKey: input.deduplicationKey,
     metadata: input.metadata,
-    createdAt: nowIso(),
-  };
-  draft.notifications[notif.id] = notif;
-  emitToUser(notif.userId, 'notification:new', { notification: notif });
-  return notif;
+  });
 }
