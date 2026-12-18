@@ -10,8 +10,10 @@ import {
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { useLocation } from 'react-router-dom';
+import { GeographicalAnalyticsMap } from '../components/map';
 import { ConfirmationModal, StatCard } from '../components/ui';
 import { apiRequest } from '../services/api';
+import { fetchAdminGeoAnalytics } from '../services/geospatialService';
 import { RootState } from '../store/store';
 import {
   ComplaintEvidence,
@@ -47,6 +49,10 @@ export const AdminDashboardPage: React.FC = () => {
     estimated: Record<string, unknown>;
   } | null>(null);
   const [selectedEvidence, setSelectedEvidence] = useState<ComplaintEvidence[]>([]);
+  const [geoAnalytics, setGeoAnalytics] = useState<Awaited<
+    ReturnType<typeof fetchAdminGeoAnalytics>
+  > | null>(null);
+  const [geoStatusFilter, setGeoStatusFilter] = useState('');
   const [listingSearch, setListingSearch] = useState('');
   const [recallTargetId, setRecallTargetId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -74,7 +80,8 @@ export const AdminDashboardPage: React.FC = () => {
       apiRequest<{ requests: FoodRequest[] }>('/admin/ngo-requests', { token }),
       apiRequest<{ offers: DonationOffer[] }>('/admin/donation-offers', { token }),
       apiRequest<NonNullable<typeof donationStats>>('/admin/donation-analytics', { token }),
-    ]).then(([o, p, l, t, nr, dof, ds]) => {
+      fetchAdminGeoAnalytics(token, { activityStatus: geoStatusFilter || undefined }).catch(() => null),
+    ]).then(([o, p, l, t, nr, dof, ds, ga]) => {
       setOverview(o);
       setPending(p);
       setListings(l.listings ?? []);
@@ -82,12 +89,13 @@ export const AdminDashboardPage: React.FC = () => {
       setNgoRequests(nr.requests ?? []);
       setDonationOffers(dof.offers ?? []);
       setDonationStats(ds);
+      if (ga) setGeoAnalytics(ga);
     });
   };
 
   useEffect(() => {
     load();
-  }, [token]);
+  }, [token, geoStatusFilter]);
 
   const handleVerifyUser = async (id: string, status: 'APPROVED' | 'REJECTED') => {
     if (!token) return;
@@ -455,6 +463,31 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {(section === 'overview' || section === 'audit' || section === 'donations') &&
+        geoAnalytics?.featureCollection && (
+          <div className="space-y-4 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-display text-lg font-bold text-[#1C1C1C]">
+                Geographical Platform Coverage &amp; Heatmap Analytics
+              </h3>
+              <select
+                value={geoStatusFilter}
+                onChange={(e) => setGeoStatusFilter(e.target.value)}
+                className="rounded-xl border border-[#E8E8E8] px-3 py-1.5 text-xs"
+              >
+                <option value="">All Activity Statuses</option>
+                <option value="ACTIVE">Active Surplus Only</option>
+                <option value="SOLD_OUT">Sold Out</option>
+              </select>
+            </div>
+            <GeographicalAnalyticsMap
+              featureCollection={geoAnalytics.featureCollection}
+              localityMetrics={geoAnalytics.localityMetrics}
+              privacyNote={geoAnalytics.privacyNote}
+            />
+          </div>
+        )}
     </div>
   );
 };

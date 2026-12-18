@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, MapPin, Search, ShieldCheck, ShoppingCart, Star } from 'lucide-react';
+import { Clock, MapPin, Navigation, Search, ShieldCheck, ShoppingCart, Star } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
 import { FoodCard } from '../components/FoodCard';
+import { DeliveryCoverageMap, RouteMap } from '../components/map';
 import { EmptyState, LoadingSkeleton } from '../components/ui';
+import { useRouteCalculation } from '../hooks/useRouteCalculation';
 import { apiRequest } from '../services/api';
 import { addToCart, RootState } from '../store/store';
 import { FoodListingView, RegularMenuItem, Restaurant } from '../types/api';
@@ -12,6 +14,7 @@ export const RestaurantDetailPage: React.FC = () => {
   const { id } = useParams();
   const dispatch = useDispatch();
   const cart = useSelector((s: RootState) => s.cart);
+  const { activeLocation, token } = useSelector((s: RootState) => s.auth);
   const [data, setData] = useState<{
     restaurant: Restaurant;
     menuItems: RegularMenuItem[];
@@ -19,6 +22,7 @@ export const RestaurantDetailPage: React.FC = () => {
   } | null>(null);
   const [menuSearch, setMenuSearch] = useState('');
   const [dietFilter, setDietFilter] = useState('');
+  const { route, calculateRoute, loading: routeLoading } = useRouteCalculation();
 
   useEffect(() => {
     if (!id) return;
@@ -81,13 +85,80 @@ export const RestaurantDetailPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 text-xs text-[#696969]">
           <span className="inline-flex items-center gap-1.5">
             <MapPin className="h-4 w-4 text-[#E23744]" /> {restaurant.location.addressLine}
+            {restaurant.pickupInstructions && ` • ${restaurant.pickupInstructions}`}
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Clock className="h-4 w-4 text-[#1C1C1C]" /> Avg preparation:{' '}
-            {restaurant.avgPrepMinutes} mins
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="h-4 w-4 text-[#1C1C1C]" /> Avg preparation:{' '}
+              {restaurant.avgPrepMinutes} mins
+            </span>
+            {token && (
+              <button
+                type="button"
+                disabled={routeLoading}
+                onClick={() =>
+                  calculateRoute(
+                    { lat: activeLocation.lat, lng: activeLocation.lng },
+                    { lat: restaurant.location.lat, lng: restaurant.location.lng },
+                    'driving'
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E23744] bg-[#FFF0F1] px-3 py-1.5 font-bold text-[#E23744] hover:bg-[#E23744] hover:text-white"
+              >
+                <Navigation className="h-3.5 w-3.5" />
+                {routeLoading ? 'Routing...' : 'Directions from My Location'}
+              </button>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Delivery Coverage Polygon & Customer Route */}
+      <section className="grid gap-6 md:grid-cols-2">
+        <div className="space-y-2 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
+          <h2 className="font-display text-base font-bold text-[#1C1C1C]">
+            Delivery Coverage Area (Isochrone)
+          </h2>
+          <DeliveryCoverageMap
+            restaurantId={restaurant.id}
+            restaurantName={restaurant.name}
+            lat={restaurant.location.lat}
+            lng={restaurant.location.lng}
+            heightClassName="h-60"
+          />
+        </div>
+
+        <div className="space-y-2 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
+          <h2 className="font-display text-base font-bold text-[#1C1C1C]">
+            Pickup / Delivery Route Preview
+          </h2>
+          {route ? (
+            <RouteMap
+              from={{
+                lat: activeLocation.lat,
+                lng: activeLocation.lng,
+                label: activeLocation.label,
+              }}
+              to={{
+                lat: restaurant.location.lat,
+                lng: restaurant.location.lng,
+                label: restaurant.name,
+              }}
+              route={route}
+              heightClassName="h-60"
+            />
+          ) : (
+            <div className="flex h-60 flex-col items-center justify-center rounded-2xl border border-dashed border-[#E8E8E8] bg-[#F8F8F8] p-6 text-center text-xs text-[#696969]">
+              <Navigation className="mb-2 h-6 w-6 text-[#E23744]" />
+              <p>
+                {token
+                  ? 'Click "Directions from My Location" above to visualize Mapbox road distance and travel estimate.'
+                  : 'Sign in to calculate live Mapbox directions from your selected location.'}
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Active Surplus Deals at this Kitchen */}
       {surplusListings.length > 0 && (

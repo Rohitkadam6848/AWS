@@ -49,6 +49,9 @@ describe('FeastSave Role-Based Layouts, Navigation Isolation & Session Clearing'
             complaints: [],
             auditLogs: [],
             users: [],
+            providers: [],
+            localityMetrics: [],
+            featureCollection: { type: 'FeatureCollection', features: [] },
             measured: {
               totalMealsRescued: 100,
               mealsSold: 15,
@@ -103,6 +106,23 @@ describe('FeastSave Role-Based Layouts, Navigation Isolation & Session Clearing'
     expect(screen.getByLabelText('Customer navigation')).toBeInTheDocument();
     expect(screen.getByLabelText('Mobile customer navigation')).toBeInTheDocument();
     expect(screen.queryByText(/FeastSave Kitchen/i)).not.toBeInTheDocument();
+  });
+
+  it('Marketplace displays Map View, Split View & List View toggles with radius pills', async () => {
+    window.history.pushState({}, '', '/marketplace');
+    render(
+      <Provider store={store}>
+        <App />
+      </Provider>
+    );
+    expect(
+      await screen.findByRole('heading', { name: /Nearby Surplus Food/i }, { timeout: 6000 })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /List View/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Split View/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Map View/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^5 km$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^10 km$/i })).toBeInTheDocument();
   });
 
   it('Restaurant partner sees only restaurant sidebar without customer cart', async () => {

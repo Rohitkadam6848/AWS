@@ -1,38 +1,46 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { MapPin, Star, Navigation } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 import { FoodCard } from '../components/FoodCard';
 import {
-  EmptyState,
-  FilterBar,
-  FilterChip,
-  LoadingSkeleton,
-  SearchBar,
-} from '../components/ui';
-import { apiRequest } from '../services/api';
+  DiscoveryViewMode,
+  MapFilterPanel,
+  MapViewToggle,
+  NearbyFoodMap,
+} from '../components/map';
+import { EmptyState, LoadingSkeleton, SearchBar } from '../components/ui';
+import { useNearbyRestaurants } from '../hooks/useNearbyRestaurants';
+import { useRouteCalculation } from '../hooks/useRouteCalculation';
 import { addRecentSearch, RootState } from '../store/store';
-import { FoodListingView } from '../types/api';
+import { NearbyProvider } from '../types/api';
 
 const POPULAR_SEARCHES = ['Biryani', 'Christmas', 'Thali', 'Bakery', 'Pizza', 'Surprise'];
 
 export const MarketplacePage: React.FC = () => {
   const dispatch = useDispatch();
   const [searchParams] = useSearchParams();
-  const { recentSearches, selectedArea } = useSelector((s: RootState) => s.auth);
+  const { recentSearches, activeLocation } = useSelector((s: RootState) => s.auth);
 
+  const [viewMode, setViewMode] = useState<DiscoveryViewMode>('SPLIT');
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [debouncedSearch, setDebouncedSearch] = useState(search);
+  const [radiusKm, setRadiusKm] = useState(10);
   const [dietaryType, setDietaryType] = useState('');
   const [listingType, setListingType] = useState(searchParams.get('listingType') || '');
   const [fulfillment, setFulfillment] = useState(searchParams.get('fulfillment') || '');
+  const [minRating, setMinRating] = useState('');
   const [maxPrice, setMaxPrice] = useState<string>(searchParams.get('maxPrice') || '');
   const [minDiscount, setMinDiscount] = useState<string>('');
-  const [maxDistance, setMaxDistance] = useState<string>('');
   const [expiringSoon, setExpiringSoon] = useState(false);
-  const [sort, setSort] = useState('URGENCY');
-  const [listings, setListings] = useState<FoodListingView[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [sort, setSort] = useState('NEAREST');
+  const [viewportBounds, setViewportBounds] = useState<
+    { swLat: number; swLng: number; neLat: number; neLng: number } | undefined
+  >(undefined);
+  const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const { route, calculateRoute } = useRouteCalculation();
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -40,76 +48,50 @@ export const MarketplacePage: React.FC = () => {
       if (search.trim().length >= 3) {
         dispatch(addRecentSearch(search.trim()));
       }
-    }, 250);
+    }, 280);
     return () => clearTimeout(t);
   }, [search, dispatch]);
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      setLoading(true);
-      const q = new URLSearchParams();
-      if (selectedArea && selectedArea !== 'All Pune') q.set('area', selectedArea);
-      if (debouncedSearch) q.set('search', debouncedSearch);
-      if (dietaryType) q.set('dietaryType', dietaryType);
-      if (listingType) q.set('listingType', listingType);
-      if (fulfillment) q.set('fulfillment', fulfillment);
-      if (maxPrice) q.set('maxPrice', maxPrice);
-      if (minDiscount) q.set('minDiscount', minDiscount);
-      if (sort) q.set('sort', sort);
-      try {
-        const res = await apiRequest<{ listings: FoodListingView[] }>(`/listings?${q.toString()}`);
-        if (active) setListings(res.listings);
-      } catch {
-        if (active) setListings([]);
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    load();
-    return () => {
-      active = false;
-    };
-  }, [selectedArea, debouncedSearch, dietaryType, listingType, fulfillment, maxPrice, minDiscount, sort]);
+  const { providers, listings, distanceMethodology, loading } = useNearbyRestaurants({
+    lat: activeLocation.lat,
+    lng: activeLocation.lng,
+    radiusKm,
+    bounds: viewportBounds,
+    search: debouncedSearch || undefined,
+    dietaryType: dietaryType || undefined,
+    listingType: listingType || undefined,
+    fulfillment: fulfillment || undefined,
+    minRating: minRating ? Number(minRating) : undefined,
+    maxPrice: maxPrice ? Number(maxPrice) : undefined,
+    minDiscount: minDiscount ? Number(minDiscount) : undefined,
+    expiringSoon,
+    sort,
+  });
 
-  const filteredListings = useMemo(() => {
-    return listings.filter((item) => {
-      if (maxDistance && item.distanceKm > Number(maxDistance)) return false;
-      if (expiringSoon && item.remainingMinutes > 120) return false;
-      return true;
-    });
-  }, [listings, maxDistance, expiringSoon]);
+  const handleSelectProvider = (provider: NearbyProvider | null) => {
+    setSelectedProviderId(provider?.id || null);
+  };
 
-  const chips: FilterChip[] = [];
-  if (debouncedSearch) chips.push({ key: 'search', label: `Search: ${debouncedSearch}` });
-  if (listingType) chips.push({ key: 'listingType', label: `Type: ${listingType}` });
-  if (dietaryType) chips.push({ key: 'dietaryType', label: `Diet: ${dietaryType}` });
-  if (fulfillment) chips.push({ key: 'fulfillment', label: `Mode: ${fulfillment}` });
-  if (maxPrice) chips.push({ key: 'maxPrice', label: `Max ₹${maxPrice}` });
-  if (minDiscount) chips.push({ key: 'minDiscount', label: `${minDiscount}%+ Off` });
-  if (maxDistance) chips.push({ key: 'maxDistance', label: `Within ${maxDistance} km` });
-  if (expiringSoon) chips.push({ key: 'expiringSoon', label: 'Expiring Soon (<2h)' });
-
-  const removeChip = (key: string) => {
-    if (key === 'search') setSearch('');
-    if (key === 'listingType') setListingType('');
-    if (key === 'dietaryType') setDietaryType('');
-    if (key === 'fulfillment') setFulfillment('');
-    if (key === 'maxPrice') setMaxPrice('');
-    if (key === 'minDiscount') setMinDiscount('');
-    if (key === 'maxDistance') setMaxDistance('');
-    if (key === 'expiringSoon') setExpiringSoon(false);
+  const handleCalculateProviderRoute = (provider: NearbyProvider) => {
+    calculateRoute(
+      { lat: activeLocation.lat, lng: activeLocation.lng },
+      { lat: provider.location.lat, lng: provider.location.lng },
+      'driving'
+    );
   };
 
   const clearAll = () => {
     setSearch('');
-    setListingType('');
+    setRadiusKm(10);
     setDietaryType('');
+    setListingType('');
     setFulfillment('');
+    setMinRating('');
     setMaxPrice('');
     setMinDiscount('');
-    setMaxDistance('');
     setExpiringSoon(false);
+    setViewportBounds(undefined);
+    setSelectedProviderId(null);
   };
 
   return (
@@ -123,18 +105,17 @@ export const MarketplacePage: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-[#E23744]">
-            Good Food Deserves a Second Chance
+            Location-Aware Food Rescue • {activeLocation.label}
           </span>
           <h1 className="mt-1 font-display text-3xl font-bold text-[#1C1C1C]">
-            Surplus Food Rescue Marketplace
+            Nearby Surplus Food &amp; Kitchens
           </h1>
-          <p className="mt-1 text-sm text-[#696969]">
-            Live surplus deals in {selectedArea} — automatically hides expired or infeasible batches
+          <p className="mt-1 text-xs text-[#696969]">
+            Within {radiusKm} km of {activeLocation.formattedAddress}. {distanceMethodology}
           </p>
         </div>
-        <div className="text-xs font-semibold text-[#24963F]">
-          {filteredListings.length} active deal{filteredListings.length === 1 ? '' : 's'}
-        </div>
+
+        <MapViewToggle mode={viewMode} onChange={setViewMode} />
       </div>
 
       <SearchBar
@@ -142,137 +123,130 @@ export const MarketplacePage: React.FC = () => {
         onChange={setSearch}
         recentSearches={recentSearches}
         popularSearches={POPULAR_SEARCHES}
-        placeholder="Search by dish, bakery, restaurant, or festival..."
+        placeholder="Search dish, restaurant, bakery, or festival..."
       />
 
-      <FilterBar chips={chips} onRemoveChip={removeChip} onClearAll={clearAll}>
-        <select
-          aria-label="Filter by food type"
-          value={listingType}
-          onChange={(e) => setListingType(e.target.value)}
-          className="rounded-xl border border-[#E8E8E8] bg-white px-3 py-2 text-xs font-medium text-[#1C1C1C]"
-        >
-          <option value="">All Rescue Types</option>
-          <option value="SURPLUS">Surplus Meals</option>
-          <option value="FESTIVAL_SURPLUS">Festival Surplus</option>
-          <option value="SURPRISE_BOX">Surprise Boxes</option>
-          <option value="BAKERY_SURPLUS">Bakery &amp; Desserts</option>
-          <option value="GROCERY_SURPLUS">Grocery Rescue</option>
-        </select>
+      <MapFilterPanel
+        radiusKm={radiusKm}
+        onRadiusChange={(km) => {
+          setRadiusKm(km);
+          setViewportBounds(undefined);
+        }}
+        sort={sort}
+        onSortChange={setSort}
+        dietaryType={dietaryType}
+        onDietaryChange={setDietaryType}
+        listingType={listingType}
+        onListingTypeChange={setListingType}
+        fulfillment={fulfillment}
+        onFulfillmentChange={setFulfillment}
+        minRating={minRating}
+        onMinRatingChange={setMinRating}
+        expiringSoon={expiringSoon}
+        onExpiringSoonToggle={() => setExpiringSoon((v) => !v)}
+      />
 
-        <select
-          aria-label="Filter by dietary preference"
-          value={dietaryType}
-          onChange={(e) => setDietaryType(e.target.value)}
-          className="rounded-xl border border-[#E8E8E8] bg-white px-3 py-2 text-xs font-medium text-[#1C1C1C]"
-        >
-          <option value="">All Dietary</option>
-          <option value="VEG">Pure Veg</option>
-          <option value="VEGAN">Vegan</option>
-          <option value="NON_VEG">Non-Veg</option>
-          <option value="JAIN">Jain</option>
-        </select>
-
-        <select
-          aria-label="Filter by maximum price"
-          value={maxPrice}
-          onChange={(e) => setMaxPrice(e.target.value)}
-          className="rounded-xl border border-[#E8E8E8] bg-white px-3 py-2 text-xs font-medium text-[#1C1C1C]"
-        >
-          <option value="">Any Price</option>
-          <option value="99">Under ₹99</option>
-          <option value="180">Under ₹180</option>
-          <option value="250">Under ₹250</option>
-        </select>
-
-        <select
-          aria-label="Filter by distance"
-          value={maxDistance}
-          onChange={(e) => setMaxDistance(e.target.value)}
-          className="rounded-xl border border-[#E8E8E8] bg-white px-3 py-2 text-xs font-medium text-[#1C1C1C]"
-        >
-          <option value="">Any Distance</option>
-          <option value="3">Within 3 km</option>
-          <option value="6">Within 6 km</option>
-          <option value="10">Within 10 km</option>
-        </select>
-
-        <select
-          aria-label="Sort food deals"
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-          className="rounded-xl border border-[#E8E8E8] bg-white px-3 py-2 text-xs font-medium text-[#1C1C1C]"
-        >
-          <option value="URGENCY">Rescue Urgency</option>
-          <option value="DISCOUNT">Highest Discount</option>
-          <option value="PRICE_ASC">Lowest Price</option>
-          <option value="DISTANCE">Nearest Restaurant</option>
-        </select>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(['', 'DELIVERY', 'TAKEAWAY'] as const).map((mode) => (
-            <button
-              key={mode || 'ALL'}
-              type="button"
-              onClick={() => setFulfillment(mode)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                fulfillment === mode
-                  ? 'bg-[#E23744] text-white'
-                  : 'border border-[#E8E8E8] bg-[#F8F8F8] text-[#1C1C1C] hover:border-[#E23744]/40'
-              }`}
-            >
-              {mode === '' ? 'All Fulfillment' : `${mode === 'DELIVERY' ? 'Delivery' : 'Takeaway'}`}
-            </button>
-          ))}
-          {(['40', '50'] as const).map((disc) => (
-            <button
-              key={disc}
-              type="button"
-              onClick={() => setMinDiscount(minDiscount === disc ? '' : disc)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                minDiscount === disc
-                  ? 'bg-[#24963F] text-white'
-                  : 'border border-[#E8E8E8] bg-[#F8F8F8] text-[#1C1C1C] hover:border-[#24963F]/40'
-              }`}
-            >
-              {disc}%+ Off
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setExpiringSoon((v) => !v)}
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-              expiringSoon
-                ? 'bg-[#F5A623] text-white'
-                : 'border border-[#E8E8E8] bg-[#F8F8F8] text-[#1C1C1C] hover:border-[#F5A623]'
-            }`}
-          >
-            Expiring Soon
-          </button>
+      {/* Quick Provider Synchronization Bar */}
+      {providers.length > 0 && (
+        <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+          {providers.map((p) => {
+            const active = selectedProviderId === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => handleSelectProvider(active ? null : p)}
+                className={`flex shrink-0 items-center gap-3 rounded-2xl border p-2.5 text-left text-xs transition ${
+                  active
+                    ? 'border-[#E23744] bg-[#FFF0F1] shadow-card'
+                    : 'border-[#E8E8E8] bg-white hover:border-[#E23744]/40'
+                }`}
+              >
+                <img
+                  src={p.imageUrl}
+                  alt={p.name}
+                  className="h-11 w-11 rounded-xl object-cover"
+                />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 font-bold text-[#1C1C1C]">
+                    <span className="truncate max-w-[140px]">{p.name}</span>
+                    <span className="inline-flex items-center gap-0.5 rounded bg-[#24963F] px-1.5 py-0.5 text-[10px] text-white">
+                      {p.rating.toFixed(1)} <Star className="h-2.5 w-2.5 fill-current" />
+                    </span>
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#696969]">
+                    <span className="inline-flex items-center gap-0.5">
+                      <MapPin className="h-3 w-3 text-[#E23744]" /> {p.straightDistanceKm} km
+                    </span>
+                    <span className="inline-flex items-center gap-0.5">
+                      <Navigation className="h-3 w-3 text-[#24963F]" /> ~{p.estimatedTravelMinutes}m
+                    </span>
+                    <span className="font-semibold text-[#E23744]">
+                      {p.totalMealsAvailable} meals
+                    </span>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
         </div>
-      </FilterBar>
+      )}
 
+      {/* Map + Food Cards Views */}
       {loading ? (
-        <LoadingSkeleton count={8} variant="card" />
-      ) : filteredListings.length === 0 ? (
+        <LoadingSkeleton count={6} variant="card" />
+      ) : listings.length === 0 && providers.length === 0 ? (
         <EmptyState
-          title="No eligible surplus listings match your filters"
-          description="Try clearing a filter or broadening your search across All Pune."
+          title="No eligible surplus listings in this radius or filter"
+          description="Try widening the search radius (e.g. 10 km or 20 km) or clearing a filter."
           actionLabel="Reset all filters"
           onAction={clearAll}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {filteredListings.map((item) => (
-            <FoodCard
-              key={item.id}
-              listing={item}
-              onAdded={(title) => {
-                setToast(title);
-                setTimeout(() => setToast(null), 2200);
-              }}
-            />
-          ))}
+        <div
+          className={
+            viewMode === 'SPLIT'
+              ? 'grid gap-6 lg:grid-cols-12'
+              : 'space-y-6'
+          }
+        >
+          {(viewMode === 'MAP' || viewMode === 'SPLIT') && (
+            <div className={viewMode === 'SPLIT' ? 'lg:col-span-5 lg:sticky lg:top-20 lg:h-fit' : ''}>
+              <NearbyFoodMap
+                center={{ lat: activeLocation.lat, lng: activeLocation.lng }}
+                providers={providers}
+                selectedProviderId={selectedProviderId}
+                onSelectProvider={handleSelectProvider}
+                onSearchThisArea={(b) => setViewportBounds(b)}
+                onCalculateRoute={handleCalculateProviderRoute}
+                activeRoute={route}
+                heightClassName={viewMode === 'MAP' ? 'h-[540px]' : 'h-[480px]'}
+              />
+            </div>
+          )}
+
+          {viewMode !== 'MAP' && (
+            <div className={viewMode === 'SPLIT' ? 'lg:col-span-7' : ''}>
+              <div
+                className={`grid grid-cols-1 gap-5 ${
+                  viewMode === 'SPLIT' ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4'
+                }`}
+              >
+                {listings
+                  .filter((l) => (!selectedProviderId ? true : l.sellerId === selectedProviderId))
+                  .map((item) => (
+                    <FoodCard
+                      key={item.id}
+                      listing={item}
+                      onAdded={(title) => {
+                        setToast(title);
+                        setTimeout(() => setToast(null), 2200);
+                      }}
+                    />
+                  ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

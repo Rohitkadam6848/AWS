@@ -14,8 +14,11 @@ import {
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { LocationPicker, NgoDonationMapCandidate, NGORescueMap } from '../components/map';
 import { StatCard } from '../components/ui';
+import { useRouteCalculation } from '../hooks/useRouteCalculation';
 import { apiRequest } from '../services/api';
+import { fetchNgoNearbyDonations } from '../services/geospatialService';
 import { RootState } from '../store/store';
 import {
   DietaryType,
@@ -63,8 +66,12 @@ export const NgoDashboardPage: React.FC = () => {
   const [urgency, setUrgency] = useState<'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'>('HIGH');
   const [fulfillPref, setFulfillPref] =
     useState<DonationFulfillmentMethod>('NGO_SELF_PICKUP');
+  const [reqLatLng, setReqLatLng] = useState({ lat: 18.5308, lng: 73.8475 });
   const [address, setAddress] = useState('FC Road Annex, Shivajinagar, Pune');
   const [area, setArea] = useState('Shivajinagar');
+  const [ngoHubLoc, setNgoHubLoc] = useState({ lat: 18.5308, lng: 73.8475, area: 'Shivajinagar' });
+  const [geoDonations, setGeoDonations] = useState<NgoDonationMapCandidate[]>([]);
+  const { route: pickupRoute, calculateRoute: calcPickupRoute } = useRouteCalculation();
 
   const path = location.pathname;
   const activeSection = path.includes('/requests/new')
@@ -89,13 +96,22 @@ export const NgoDashboardPage: React.FC = () => {
       apiRequest<{ donations: typeof eligible }>('/donations/eligible', { token }),
       apiRequest<{ claims: DonationClaim[] }>('/donations/claims', { token }),
       apiRequest<NonNullable<typeof analytics>>('/ngo/analytics', { token }),
+      fetchNgoNearbyDonations(token, { maxDistanceKm: 20 }).catch(() => null),
     ])
-      .then(([r, o, d, c, a]) => {
+      .then(([r, o, d, c, a, g]) => {
         setRequests(r.foodRequests ?? []);
         setOffers(o.offers ?? []);
         setEligible(d.donations ?? []);
         setClaims(c.claims ?? []);
         setAnalytics(a);
+        if (g) {
+          setNgoHubLoc({
+            lat: g.ngoLocation.lat,
+            lng: g.ngoLocation.lng,
+            area: g.ngoLocation.area,
+          });
+          setGeoDonations(g.donations ?? []);
+        }
       })
       .catch((e) => setErrMsg(e instanceof Error ? e.message : 'Unable to load NGO data'));
   };
@@ -125,6 +141,8 @@ export const NgoDashboardPage: React.FC = () => {
           requiredBefore: new Date(Date.now() + 5 * 3600000).toISOString(),
           collectionAddress: address,
           area,
+          latitude: reqLatLng.lat,
+          longitude: reqLatLng.lng,
           transportationAvailable: true,
           preferredFulfillmentMethod: fulfillPref,
         }),
@@ -355,6 +373,19 @@ export const NgoDashboardPage: React.FC = () => {
             className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs"
           />
 
+          <LocationPicker
+            initialLat={reqLatLng.lat}
+            initialLng={reqLatLng.lng}
+            initialAddress={address}
+            markerColor="#24963F"
+            heightClassName="h-44"
+            onChange={(loc) => {
+              setReqLatLng({ lat: loc.lat, lng: loc.lng });
+              setAddress(loc.formattedAddress);
+              setArea(loc.locality);
+            }}
+          />
+
           <button
             type="submit"
             className="rounded-xl bg-[#E23744] px-6 py-2.5 text-xs font-bold text-white transition hover:bg-[#CB202D]"
@@ -532,7 +563,30 @@ export const NgoDashboardPage: React.FC = () => {
       )}
 
       {(activeSection === 'overview' || activeSection === 'available') && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card space-y-3">
+            <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
+              <Navigation className="h-5 w-5 text-[#E23744]" /> Nearby Eligible Donations &amp; Pickup Routes
+            </h3>
+            <NGORescueMap
+              center={{
+                lat: ngoHubLoc.lat,
+                lng: ngoHubLoc.lng,
+                label: analytics?.ngo?.organizationName || 'NGO Hub',
+              }}
+              donations={geoDonations}
+              activeRoute={pickupRoute}
+              onShowRouteTo={(lat, lng) =>
+                calcPickupRoute(
+                  { lat: ngoHubLoc.lat, lng: ngoHubLoc.lng },
+                  { lat, lng },
+                  'driving'
+                )
+              }
+            />
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
           <div className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
             <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
               <HandHeart className="h-5 w-5 text-[#24963F]" /> Supply-Driven Surplus Donations (
@@ -597,6 +651,7 @@ export const NgoDashboardPage: React.FC = () => {
               ))
             )}
           </div>
+        </div>
         </div>
       )}
 

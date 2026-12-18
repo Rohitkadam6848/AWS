@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   DollarSign,
   HandHeart,
+  MapPin,
   Package,
   PlusCircle,
   QrCode,
@@ -24,10 +25,21 @@ import {
 import { useSelector } from 'react-redux';
 import { useLocation } from 'react-router-dom';
 import { SellerNgoRequestsPanel } from '../components/SellerNgoRequestsPanel';
+import {
+  DeliveryCoverageMap,
+  LocationPicker,
+  NGORescueMap,
+  NgoRequirementMapItem,
+} from '../components/map';
 import { EmptyState, StatCard } from '../components/ui';
+import { useRouteCalculation } from '../hooks/useRouteCalculation';
 import { apiRequest } from '../services/api';
+import {
+  fetchRestaurantNearbyInsights,
+  updateRestaurantLocationApi,
+} from '../services/geospatialService';
 import { RootState } from '../store/store';
-import { FoodListingView, Order, SupportTicket } from '../types/api';
+import { FoodListingView, Order, Restaurant, SupportTicket } from '../types/api';
 
 export const RestaurantDashboardPage: React.FC = () => {
   const { user, token } = useSelector((s: RootState) => s.auth);
@@ -55,6 +67,19 @@ export const RestaurantDashboardPage: React.FC = () => {
   const [originalPrice, setOriginalPrice] = useState(280);
   const [minPrice, setMinPrice] = useState(110);
   const [quantity, setQuantity] = useState(12);
+
+  // Location & Coverage Management State
+  const [myRestaurant, setMyRestaurant] = useState<Restaurant | null>(null);
+  const [locLatLng, setLocLatLng] = useState({ lat: 18.537, lng: 73.893 });
+  const [locAddress, setLocAddress] = useState('North Main Road, Koregaon Park, Pune');
+  const [locArea, setLocArea] = useState('Koregaon Park');
+  const [pickupInstr, setPickupInstr] = useState('');
+  const [maxCovKm, setMaxCovKm] = useState(12);
+  const [maxCovMins, setMaxCovMins] = useState(40);
+  const [deliveryEnabled, setDeliveryEnabled] = useState(true);
+  const [pickupEnabled, setPickupEnabled] = useState(true);
+  const [nearbyReqsMap, setNearbyReqsMap] = useState<NgoRequirementMapItem[]>([]);
+  const { route: ngoRoute, calculateRoute: calcNgoRoute } = useRouteCalculation();
 
   const path = location.pathname;
   const section = path.endsWith('/orders')
@@ -84,11 +109,29 @@ export const RestaurantDashboardPage: React.FC = () => {
       apiRequest<{ orders: Order[] }>('/orders', { token }),
       apiRequest<{ tickets: SupportTicket[] }>('/support/tickets', { token }),
       apiRequest<NonNullable<typeof donationAnalytics>>('/seller/donation-analytics', { token }),
-    ]).then(([l, o, t, da]) => {
+      apiRequest<{ restaurants: Restaurant[] }>('/restaurants', { token }),
+    ]).then(([l, o, t, da, rRes]) => {
       setListings(l.listings ?? []);
       setOrders(o.orders ?? []);
       setTickets(t.tickets ?? []);
       setDonationAnalytics(da);
+      const owned = (rRes.restaurants ?? []).find((r) => r.ownerId === user?.id) ?? rRes.restaurants?.[0];
+      if (owned) {
+        setMyRestaurant(owned);
+        setLocLatLng({ lat: owned.location.lat, lng: owned.location.lng });
+        setLocAddress(owned.location.addressLine);
+        setLocArea(owned.location.area);
+        setPickupInstr(owned.pickupInstructions || '');
+        if (owned.deliveryConfig) {
+          setMaxCovKm(owned.deliveryConfig.maxDeliveryDistanceKm);
+          setMaxCovMins(owned.deliveryConfig.maxDeliveryMinutes);
+          setDeliveryEnabled(owned.deliveryConfig.deliveryEnabled);
+          setPickupEnabled(owned.deliveryConfig.pickupEnabled);
+        }
+        fetchRestaurantNearbyInsights(token, owned.id)
+          .then((ins) => setNearbyReqsMap(ins.nearbyNgoRequests ?? []))
+          .catch(() => {});
+      }
     });
   };
 
@@ -199,8 +242,59 @@ export const RestaurantDashboardPage: React.FC = () => {
     setForecast(res.forecast);
   };
 
+  const handleSaveLocationAndCoverage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !myRestaurant) return;
+    try {
+      const res = await updateRestaurantLocationApi(token, myRestaurant.id, {
+        lat: locLatLng.lat,
+        lng: locLatLng.lng,
+        addressLine: locAddress,
+        area: locArea,
+        pickupInstructions: pickupInstr,
+        deliveryConfig: {
+          maxDeliveryDistanceKm: Number(maxCovKm),
+          maxDeliveryMinutes: Number(maxCovMins),
+          deliveryEnabled,
+          pickupEnabled,
+        },
+      });
+      setMyRestaurant(res.restaurant);
+      setFeedback('Restaurant location, pickup instructions & delivery coverage updated!');
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Unable to update location');
+    }
+  };
+
   if (section === 'ngo-requests') {
-    return <SellerNgoRequestsPanel mode="requests" />;
+    return (
+      <div className="space-y-6">
+        {myRestaurant && nearbyReqsMap.length > 0 && (
+          <div className="rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card space-y-3">
+            <h3 className="flex items-center gap-2 font-display text-base font-bold text-[#1C1C1C]">
+              <MapPin className="h-4 w-4 text-[#24963F]" /> Nearby Verified NGO Meal Needs Map
+            </h3>
+            <NGORescueMap
+              center={{
+                lat: myRestaurant.location.lat,
+                lng: myRestaurant.location.lng,
+                label: myRestaurant.name,
+              }}
+              requirements={nearbyReqsMap}
+              activeRoute={ngoRoute}
+              onShowRouteTo={(lat, lng) =>
+                calcNgoRoute(
+                  { lat: myRestaurant.location.lat, lng: myRestaurant.location.lng },
+                  { lat, lng },
+                  'driving'
+                )
+              }
+            />
+          </div>
+        )}
+        <SellerNgoRequestsPanel mode="requests" />
+      </div>
+    );
   }
   if (section === 'donations') {
     return <SellerNgoRequestsPanel mode="offers" />;
@@ -560,21 +654,126 @@ export const RestaurantDashboardPage: React.FC = () => {
       )}
 
       {section === 'settings' && user && (
-        <div className="rounded-2xl border border-[#E8E8E8] bg-white p-6 text-xs shadow-card">
-          <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
-            <Settings className="h-5 w-5 text-[#E23744]" /> Restaurant Account Settings
-          </h3>
-          <div className="mt-3 space-y-1.5 text-[#696969]">
-            <div>
-              <strong className="text-[#1C1C1C]">Owner:</strong> {user.name}
-            </div>
-            <div>
-              <strong className="text-[#1C1C1C]">Email:</strong> {user.email}
-            </div>
-            <div>
-              <strong className="text-[#1C1C1C]">Verification:</strong> {user.verificationStatus}
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-[#E8E8E8] bg-white p-6 text-xs shadow-card">
+            <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
+              <Settings className="h-5 w-5 text-[#E23744]" /> Restaurant Account Settings
+            </h3>
+            <div className="mt-3 grid gap-2 sm:grid-cols-3 text-[#696969]">
+              <div>
+                <strong className="text-[#1C1C1C]">Owner:</strong> {user.name}
+              </div>
+              <div>
+                <strong className="text-[#1C1C1C]">Email:</strong> {user.email}
+              </div>
+              <div>
+                <strong className="text-[#1C1C1C]">Verification:</strong> {user.verificationStatus}
+              </div>
             </div>
           </div>
+
+          {myRestaurant && (
+            <div className="grid gap-6 lg:grid-cols-2">
+              <form
+                onSubmit={handleSaveLocationAndCoverage}
+                className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-6 text-xs shadow-card"
+              >
+                <h3 className="flex items-center gap-2 font-display text-base font-bold text-[#1C1C1C]">
+                  <MapPin className="h-4 w-4 text-[#E23744]" /> Pin Restaurant &amp; Pickup Point
+                </h3>
+                <LocationPicker
+                  initialLat={locLatLng.lat}
+                  initialLng={locLatLng.lng}
+                  initialAddress={locAddress}
+                  heightClassName="h-52"
+                  onChange={(loc) => {
+                    setLocLatLng({ lat: loc.lat, lng: loc.lng });
+                    setLocAddress(loc.formattedAddress);
+                    setLocArea(loc.locality);
+                  }}
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="font-bold text-[#696969]">Locality</label>
+                    <input
+                      value={locArea}
+                      onChange={(e) => setLocArea(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#E8E8E8] px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-[#696969]">Max Coverage (km)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={maxCovKm}
+                      onChange={(e) => setMaxCovKm(Number(e.target.value))}
+                      className="mt-1 w-full rounded-xl border border-[#E8E8E8] px-3 py-2"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="font-bold text-[#696969]">Max Delivery (mins)</label>
+                    <input
+                      type="number"
+                      min={10}
+                      max={90}
+                      value={maxCovMins}
+                      onChange={(e) => setMaxCovMins(Number(e.target.value))}
+                      className="mt-1 w-full rounded-xl border border-[#E8E8E8] px-3 py-2"
+                    />
+                  </div>
+                  <div className="flex items-end gap-3 pb-2">
+                    <label className="inline-flex items-center gap-1.5 font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={deliveryEnabled}
+                        onChange={(e) => setDeliveryEnabled(e.target.checked)}
+                        className="accent-[#E23744]"
+                      />
+                      Delivery
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={pickupEnabled}
+                        onChange={(e) => setPickupEnabled(e.target.checked)}
+                        className="accent-[#E23744]"
+                      />
+                      Pickup
+                    </label>
+                  </div>
+                </div>
+                <input
+                  value={pickupInstr}
+                  onChange={(e) => setPickupInstr(e.target.value)}
+                  placeholder="Pickup counter instructions..."
+                  className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#E23744] px-5 py-2 font-bold text-white hover:bg-[#CB202D]"
+                >
+                  Save Location &amp; Coverage
+                </button>
+              </form>
+
+              <div className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-6 shadow-card">
+                <h3 className="font-display text-base font-bold text-[#1C1C1C]">
+                  Live Delivery Coverage Isochrone
+                </h3>
+                <DeliveryCoverageMap
+                  restaurantId={myRestaurant.id}
+                  restaurantName={myRestaurant.name}
+                  lat={locLatLng.lat}
+                  lng={locLatLng.lng}
+                  heightClassName="h-72"
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Bike,
@@ -6,17 +6,19 @@ import {
   MapPin,
   MessageCircle,
   Navigation,
+  Route,
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { ChatDrawer } from '../components/ChatDrawer';
-import { useSocket } from '../hooks/useSocket';
+import { MapboxMap } from '../components/map';
+import { useLiveLocation } from '../hooks/useLiveLocation';
 import { apiRequest } from '../services/api';
+import { optimizeRouteApi } from '../services/geospatialService';
 import { RootState } from '../store/store';
 import { ConversationSummary, DeliveryJob } from '../types/api';
 
 export const DeliveryDashboardPage: React.FC = () => {
   const { token } = useSelector((s: RootState) => s.auth);
-  const { socket } = useSocket(token);
   const [available, setAvailable] = useState<DeliveryJob[]>([]);
   const [myJobs, setMyJobs] = useState<DeliveryJob[]>([]);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -25,11 +27,24 @@ export const DeliveryDashboardPage: React.FC = () => {
     isOnline: boolean;
     totalDeliveries: number;
     totalEarningsInr: number;
+    currentLocation?: { lat: number; lng: number; area: string };
   } | null>(null);
-  const [gpsActiveForId, setGpsActiveForId] = useState<string | null>(null);
-  const [gpsStatus, setGpsStatus] = useState<string>('Idle');
   const [msg, setMsg] = useState<string | null>(null);
-  const watchIdRef = useRef<number | null>(null);
+  const [optimizedRoute, setOptimizedRoute] = useState<{
+    provider: string;
+    totalDistanceKm: number;
+    totalDurationMinutes: number;
+    routeCoordinates: [number, number][];
+    orderedStops: Array<{ id: string; label: string; orderIndex: number; legDurationMinutes: number }>;
+  } | null>(null);
+
+  const {
+    activeDeliveryId: gpsActiveForId,
+    gpsStatus,
+    setGpsStatus,
+    startLiveTracking: startBrowserGps,
+    stopLiveTracking: stopGpsSharing,
+  } = useLiveLocation(token);
 
   const load = () => {
     if (!token) return;
@@ -38,69 +53,37 @@ export const DeliveryDashboardPage: React.FC = () => {
       apiRequest<{ profile: typeof profile; jobs: DeliveryJob[] }>('/delivery/my-jobs', { token }),
       apiRequest<{ conversations: ConversationSummary[] }>('/conversations', { token }),
     ]).then(([a, m, c]) => {
-      setAvailable(a.deliveries);
-      setMyJobs(m.jobs);
+      setAvailable(a.deliveries ?? []);
+      setMyJobs(m.jobs ?? []);
       setProfile(m.profile);
-      setConversations(c.conversations);
+      setConversations(c.conversations ?? []);
     });
   };
 
   useEffect(() => {
     load();
-    return () => {
-      if (watchIdRef.current !== null && navigator.geolocation) {
-        navigator.geolocation.clearWatch(watchIdRef.current);
-      }
-    };
   }, [token]);
 
-  const stopGpsSharing = () => {
-    if (watchIdRef.current !== null && navigator.geolocation) {
-      navigator.geolocation.clearWatch(watchIdRef.current);
-      watchIdRef.current = null;
-    }
-    setGpsActiveForId(null);
-    setGpsStatus('Stopped');
-  };
-
-  const startBrowserGps = (deliveryId: string) => {
-    if (!navigator.geolocation) {
-      setGpsStatus('Browser Geolocation unavailable. Use Simulate GPS Step for demo.');
-      return;
-    }
-    stopGpsSharing();
-    setGpsActiveForId(deliveryId);
-    setGpsStatus('Requesting GPS permission...');
-
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      async (pos) => {
-        const payload = {
-          deliveryId,
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          accuracy: pos.coords.accuracy,
-          heading: pos.coords.heading ?? undefined,
-          speed: pos.coords.speed ? pos.coords.speed * 3.6 : 22,
-          timestamp: new Date().toISOString(),
-        };
-        setGpsStatus(
-          `Sharing Live GPS (${payload.latitude.toFixed(4)}, ${payload.longitude.toFixed(4)})`
-        );
-        if (socket?.connected) {
-          socket.emit('delivery:location:update', payload);
-        } else if (token) {
-          await apiRequest(`/deliveries/${deliveryId}/location`, {
-            method: 'POST',
-            token,
-            body: JSON.stringify(payload),
-          }).catch(() => {});
-        }
-      },
-      (err) => {
-        setGpsStatus(`GPS error (${err.message}). Use Simulate GPS Step for demo.`);
-      },
-      { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+  const handleOptimizeActiveStops = async () => {
+    if (!token) return;
+    const activeJobs = myJobs.filter((j) =>
+      ['ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'].includes(j.status)
     );
+    if (activeJobs.length === 0) return;
+
+    const start = profile?.currentLocation || activeJobs[0].pickupLocation;
+    const stops = activeJobs.map((j) => {
+      const target = j.status === 'ASSIGNED' ? j.pickupLocation : j.dropLocation;
+      return {
+        id: j.id,
+        label: `${j.status === 'ASSIGNED' ? 'Pickup' : 'Drop'} #${j.orderId} (${target.area})`,
+        lat: target.lat,
+        lng: target.lng,
+        safeDeadline: j.safeDeadline,
+      };
+    });
+    const res = await optimizeRouteApi(token, start, stops, 'driving');
+    setOptimizedRoute(res.optimized);
   };
 
   const simulateGpsStep = async (job: DeliveryJob) => {
@@ -197,6 +180,62 @@ export const DeliveryDashboardPage: React.FC = () => {
       {msg && (
         <div className="rounded-xl border border-[#24963F]/25 bg-[#EAF7EE] p-3 text-xs font-semibold text-[#24963F]">
           {msg}
+        </div>
+      )}
+
+      {myJobs.some((j) => ['ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'].includes(j.status)) && (
+        <div className="rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#1C1C1C]">
+                <Route className="h-4 w-4 text-[#E23744]" /> Multi-Stop Safety Route Optimization
+              </h2>
+              <p className="text-[11px] text-[#696969]">
+                Prioritizes earliest food safety &amp; pickup deadlines over raw distance
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleOptimizeActiveStops}
+              className="rounded-xl bg-[#E23744] px-4 py-2 text-xs font-bold text-white hover:bg-[#CB202D]"
+            >
+              Optimize Active Stops
+            </button>
+          </div>
+
+          {optimizedRoute && (
+            <div className="grid gap-4 md:grid-cols-2">
+              <MapboxMap
+                center={[
+                  profile?.currentLocation?.lng ?? 73.882,
+                  profile?.currentLocation?.lat ?? 18.532,
+                ]}
+                zoom={12.4}
+                heightClassName="h-56"
+                routeCoordinates={optimizedRoute.routeCoordinates}
+                markers={myJobs
+                  .filter((j) => ['ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'].includes(j.status))
+                  .map((j) => ({
+                    id: `opt_${j.id}`,
+                    lat: (j.status === 'ASSIGNED' ? j.pickupLocation : j.dropLocation).lat,
+                    lng: (j.status === 'ASSIGNED' ? j.pickupLocation : j.dropLocation).lng,
+                    color: j.status === 'ASSIGNED' ? '#E23744' : '#24963F',
+                    title: j.orderId,
+                  }))}
+              />
+              <div className="space-y-2 text-xs">
+                <div className="font-bold text-[#1C1C1C]">
+                  Total Est: {optimizedRoute.totalDistanceKm} km •{' '}
+                  {optimizedRoute.totalDurationMinutes} mins
+                </div>
+                {optimizedRoute.orderedStops.map((s) => (
+                  <div key={s.id} className="rounded-xl bg-[#F8F8F8] p-2.5">
+                    <strong>#{s.orderIndex}</strong> {s.label} (~{s.legDurationMinutes}m leg)
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

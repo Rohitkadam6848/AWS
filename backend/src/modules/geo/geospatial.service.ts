@@ -4,7 +4,7 @@ import { AppError, haversineDistanceKm, minutesBetween, nowIso } from '../../sha
 import { DietaryType, Restaurant, RestaurantDeliveryConfig, User } from '../../types/domain.js';
 import { evaluateFulfillmentFeasibility } from '../delivery/delivery.feasibility.js';
 import { discoverListings } from '../listings/listings.service.js';
-import { applyDynamicPricingToListing } from '../pricing/pricing.service.js';
+import { evaluateDynamicPrice } from '../pricing/pricing.service.js';
 import {
   enrichGeoLocation,
   filterAndMeasureByRadius,
@@ -447,7 +447,7 @@ export async function discoverNearbyDonationsForNgo(
   const eligible = Object.values(state.listings)
     .map((l) => {
       const batch = state.batches[l.batchId];
-      const pricing = applyDynamicPricingToListing({ ...l }, 0.4, now);
+      const pricing = evaluateDynamicPrice(l, 0.4, now);
       const feasibility = evaluateFulfillmentFeasibility(l, batch, center, now);
       const straightDistanceKm = haversineDistanceKm(
         center.lat,

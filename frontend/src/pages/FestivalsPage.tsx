@@ -1,12 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import { Award, Calendar, MapPin, Sparkles } from 'lucide-react';
+import { useSelector } from 'react-redux';
 import { FoodCard } from '../components/FoodCard';
+import { FestivalFoodMap, FestivalGeoItem } from '../components/map';
 import { EmptyState, LoadingSkeleton } from '../components/ui';
 import { apiRequest } from '../services/api';
+import { fetchFestivalGeo } from '../services/geospatialService';
+import { RootState } from '../store/store';
 import { FestivalEvent, FoodListingView } from '../types/api';
 
+const FESTIVAL_CATEGORIES = [
+  { id: '', label: 'All Events' },
+  { id: 'CHRISTMAS', label: 'Christmas' },
+  { id: 'NEW_YEAR', label: 'New Year' },
+  { id: 'WEDDING', label: 'Weddings' },
+  { id: 'DIWALI', label: 'Diwali' },
+  { id: 'GANESH_UTSAV', label: 'Ganesh Utsav' },
+  { id: 'CORPORATE', label: 'Corporate' },
+];
+
 export const FestivalsPage: React.FC = () => {
+  const { activeLocation } = useSelector((s: RootState) => s.auth);
+  const [category, setCategory] = useState('');
   const [festivals, setFestivals] = useState<FestivalEvent[]>([]);
+  const [geoItems, setGeoItems] = useState<FestivalGeoItem[]>([]);
   const [listings, setListings] = useState<FoodListingView[]>([]);
   const [leaderboard, setLeaderboard] = useState<
     { festival: FestivalEvent; mealsRescued: number; mealsSold: number; mealsDonated: number }[]
@@ -14,18 +31,21 @@ export const FestivalsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setLoading(true);
     Promise.all([
       apiRequest<{ festivals: FestivalEvent[] }>('/festivals'),
+      fetchFestivalGeo(category || undefined, activeLocation.lat, activeLocation.lng),
       apiRequest<{ listings: FoodListingView[] }>('/listings?listingType=FESTIVAL_SURPLUS'),
       apiRequest<{ leaderboard: typeof leaderboard }>('/festivals/leaderboard'),
     ])
-      .then(([f, l, lb]) => {
-        setFestivals(f.festivals);
-        setListings(l.listings);
-        setLeaderboard(lb.leaderboard);
+      .then(([f, geo, l, lb]) => {
+        setFestivals(f.festivals ?? []);
+        setGeoItems(geo.festivals ?? []);
+        setListings(l.listings ?? []);
+        setLeaderboard(lb.leaderboard ?? []);
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [category, activeLocation.lat, activeLocation.lng]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-8">
@@ -37,10 +57,40 @@ export const FestivalsPage: React.FC = () => {
           Christmas, New Year &amp; Wedding Surplus Redistribution
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-white/80">
-          Rescuing untouched festival and banquet food with bulk surplus listings, transparent
-          discounts, dedicated pickup bays, and automated NGO redistribution.
+          Discover verified festival and banquet surplus food across Pune on our interactive Mapbox
+          event map with bulk pickup bays and food-safe collection deadlines.
         </p>
+
+        <div className="mt-5 flex flex-wrap gap-2">
+          {FESTIVAL_CATEGORIES.map((c) => (
+            <button
+              key={c.id || 'ALL'}
+              type="button"
+              onClick={() => setCategory(c.id)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                category === c.id
+                  ? 'bg-[#E23744] text-white'
+                  : 'bg-white/10 text-white/85 hover:bg-white/20'
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {/* Geographical Festival Discovery Map */}
+      {geoItems.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-display text-xl font-bold text-[#1C1C1C]">
+            Festival &amp; Event Food Map
+          </h2>
+          <FestivalFoodMap
+            center={{ lat: activeLocation.lat, lng: activeLocation.lng }}
+            items={geoItems}
+          />
+        </section>
+      )}
 
       <section className="space-y-4">
         <h2 className="font-display text-2xl font-bold text-[#1C1C1C]">

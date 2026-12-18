@@ -1,10 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Award, Heart, Leaf, MapPin, Plus, ShoppingBag, User as UserIcon } from 'lucide-react';
+import {
+  Award,
+  CheckCircle2,
+  Heart,
+  Leaf,
+  MapPin,
+  Plus,
+  ShoppingBag,
+  Trash2,
+  User as UserIcon,
+} from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { LocationPicker } from '../components/map';
 import { StatCard } from '../components/ui';
 import { apiRequest } from '../services/api';
-import { RootState, setSession } from '../store/store';
+import { RootState, setActiveLocation, setSession } from '../store/store';
 import { Order, User } from '../types/api';
 
 export const ProfilePage: React.FC = () => {
@@ -12,9 +23,11 @@ export const ProfilePage: React.FC = () => {
   const { user, token } = useSelector((s: RootState) => s.auth);
   const [name, setName] = useState(user?.name || '');
   const [phone, setPhone] = useState(user?.phone || '');
+  const [label, setLabel] = useState('Home');
   const [area, setArea] = useState('Koregaon Park');
   const [addressLine, setAddressLine] = useState('');
   const [pincode, setPincode] = useState('411001');
+  const [latLng, setLatLng] = useState({ lat: 18.5362, lng: 73.894 });
   const [orders, setOrders] = useState<Order[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -56,18 +69,60 @@ export const ProfilePage: React.FC = () => {
       method: 'POST',
       token,
       body: JSON.stringify({
-        label: area,
+        label: `${label} (${area})`,
         addressLine,
         area,
+        locality: area,
         city: 'Pune',
+        state: 'Maharashtra',
+        country: 'India',
         pincode,
-        lat: area === 'Baner' ? 18.559 : 18.5362,
-        lng: area === 'Baner' ? 73.7868 : 73.894,
+        postalCode: pincode,
+        formattedAddress: `${addressLine}, ${area}, Pune`,
+        lat: latLng.lat,
+        lng: latLng.lng,
+        isDefault: user.addresses.length === 0,
       }),
     });
     dispatch(setSession({ user: { ...user, addresses: res.addresses }, token }));
     setAddressLine('');
-    setMsg('Saved new delivery address.');
+    setMsg('Saved new Mapbox-pinned delivery address.');
+  };
+
+  const handleSetDefaultAddress = async (addressId: string) => {
+    const res = await apiRequest<{ addresses: User['addresses'] }>(
+      `/users/addresses/${addressId}/default`,
+      { method: 'PATCH', token }
+    );
+    dispatch(setSession({ user: { ...user, addresses: res.addresses }, token }));
+    const def = res.addresses.find((a) => a.id === addressId);
+    if (def) {
+      dispatch(
+        setActiveLocation({
+          label: def.label,
+          formattedAddress: def.formattedAddress || def.addressLine,
+          locality: def.locality || def.area,
+          area: def.area,
+          city: def.city,
+          state: def.state || 'Maharashtra',
+          country: def.country || 'India',
+          postalCode: def.postalCode || def.pincode,
+          lat: def.lat,
+          lng: def.lng,
+          source: 'SAVED',
+        })
+      );
+    }
+    setMsg('Default delivery address updated.');
+  };
+
+  const handleDeleteAddress = async (addressId: string) => {
+    const res = await apiRequest<{ addresses: User['addresses'] }>(
+      `/users/addresses/${addressId}`,
+      { method: 'DELETE', token }
+    );
+    dispatch(setSession({ user: { ...user, addresses: res.addresses }, token }));
+    setMsg('Address removed.');
   };
 
   return (
@@ -78,7 +133,7 @@ export const ProfilePage: React.FC = () => {
             My FeastSave Dashboard
           </h1>
           <p className="text-sm text-[#696969]">
-            Manage your profile, saved addresses, favorites, and personal rescue impact
+            Manage your profile, Mapbox-pinned delivery addresses, favorites, and rescue impact
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -143,7 +198,7 @@ export const ProfilePage: React.FC = () => {
       <div className="grid gap-6 md:grid-cols-2">
         <form
           onSubmit={handleSaveProfile}
-          className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card"
+          className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card h-fit"
         >
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
             <UserIcon className="h-5 w-5 text-[#E23744]" /> Profile Details
@@ -167,68 +222,106 @@ export const ProfilePage: React.FC = () => {
           </button>
         </form>
 
-        <div className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
+        <div className="space-y-4 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
             <MapPin className="h-5 w-5 text-[#E23744]" /> Saved Pune Delivery Addresses
           </h2>
           <div className="space-y-2">
             {user.addresses.map((a) => (
-              <div key={a.id} className="rounded-xl bg-[#F8F8F8] p-3 text-xs">
-                <div className="font-bold text-[#1C1C1C]">{a.label}</div>
-                <div className="text-[#696969]">
-                  {a.addressLine}, {a.area} &mdash; {a.pincode}
+              <div
+                key={a.id}
+                className="flex items-start justify-between gap-2 rounded-xl bg-[#F8F8F8] p-3 text-xs"
+              >
+                <div>
+                  <div className="font-bold text-[#1C1C1C]">
+                    {a.label}
+                    {a.isDefault && (
+                      <span className="ml-2 inline-flex items-center gap-0.5 rounded-full bg-[#EAF7EE] px-2 py-0.5 text-[10px] font-bold text-[#24963F]">
+                        <CheckCircle2 className="h-2.5 w-2.5" /> Default
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[#696969]">
+                    {a.addressLine}, {a.area} &mdash; {a.pincode}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {!a.isDefault && (
+                    <button
+                      type="button"
+                      onClick={() => handleSetDefaultAddress(a.id)}
+                      className="rounded-lg border border-[#E8E8E8] bg-white px-2 py-1 text-[11px] font-semibold text-[#1C1C1C] hover:border-[#24963F] hover:text-[#24963F]"
+                    >
+                      Set Default
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Delete saved address"
+                    onClick={() => handleDeleteAddress(a.id)}
+                    className="rounded-lg p-1 text-[#696969] hover:text-[#DC2626]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               </div>
             ))}
           </div>
 
-          <form onSubmit={handleAddAddress} className="space-y-2 border-t border-[#E8E8E8] pt-3">
-            <div className="grid grid-cols-2 gap-2">
+          <form onSubmit={handleAddAddress} className="space-y-3 border-t border-[#E8E8E8] pt-3">
+            <div className="text-xs font-bold text-[#1C1C1C]">
+              Pin New Address with Mapbox
+            </div>
+            <LocationPicker
+              initialLat={latLng.lat}
+              initialLng={latLng.lng}
+              heightClassName="h-44"
+              onChange={(loc) => {
+                setLatLng({ lat: loc.lat, lng: loc.lng });
+                setArea(loc.locality);
+                setAddressLine(loc.formattedAddress);
+                setPincode(loc.postalCode || '411001');
+              }}
+            />
+
+            <div className="grid grid-cols-3 gap-2">
               <select
-                value={area}
-                onChange={(e) => setArea(e.target.value)}
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
                 className="rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs"
               >
-                <option value="Koregaon Park">Koregaon Park</option>
-                <option value="Baner">Baner</option>
-                <option value="Viman Nagar">Viman Nagar</option>
-                <option value="Shivajinagar">Shivajinagar</option>
+                <option value="Home">Home</option>
+                <option value="Work">Work</option>
+                <option value="Other">Other</option>
               </select>
+              <input
+                value={area}
+                onChange={(e) => setArea(e.target.value)}
+                placeholder="Locality"
+                className="rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs"
+              />
               <input
                 value={pincode}
                 onChange={(e) => setPincode(e.target.value)}
-                placeholder="Pincode"
+                placeholder="Postal Code"
                 className="rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs"
               />
             </div>
             <input
+              required
               value={addressLine}
               onChange={(e) => setAddressLine(e.target.value)}
-              placeholder="Flat / Building / Street..."
+              placeholder="Flat / Building / Street / Landmark..."
               className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs"
             />
             <button
               type="submit"
               className="inline-flex items-center gap-1 rounded-xl bg-[#E23744] px-4 py-2 text-xs font-bold text-white hover:bg-[#CB202D]"
             >
-              <Plus className="h-3.5 w-3.5" /> Save Address
+              <Plus className="h-3.5 w-3.5" /> Save Pinned Address
             </button>
           </form>
         </div>
-      </div>
-
-      <div className="rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
-            <Heart className="h-5 w-5 text-[#E23744]" /> Saved Favorites ({user.favorites.length})
-          </h2>
-          <Link to="/marketplace" className="text-xs font-semibold text-[#E23744] hover:underline">
-            Browse Favorites &rarr;
-          </Link>
-        </div>
-        <p className="mt-1 text-xs text-[#696969]">
-          Favorite kitchens and surplus items are highlighted across your FeastSave discovery feed.
-        </p>
       </div>
     </div>
   );

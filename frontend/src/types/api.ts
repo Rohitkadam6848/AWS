@@ -8,13 +8,24 @@ export type UserRole =
 
 export type DietaryType = 'VEG' | 'NON_VEG' | 'VEGAN' | 'JAIN';
 
+export interface GeoJSONPoint {
+  type: 'Point';
+  coordinates: [number, number];
+}
+
 export interface UserAddress {
   id: string;
   label: string;
   addressLine: string;
   area: string;
+  locality?: string;
   city: string;
+  state?: string;
+  country?: string;
   pincode: string;
+  postalCode?: string;
+  formattedAddress?: string;
+  geoPoint?: GeoJSONPoint;
   lat: number;
   lng: number;
   isDefault: boolean;
@@ -37,6 +48,14 @@ export interface GeoLocation {
   area: string;
   city: string;
   addressLine: string;
+  locality?: string;
+  state?: string;
+  country?: string;
+  postalCode?: string;
+  pincode?: string;
+  formattedAddress?: string;
+  geohash?: string;
+  geoPoint?: GeoJSONPoint;
   lat: number;
   lng: number;
 }
@@ -102,20 +121,71 @@ export interface FoodListingView {
   recommendationExplanation?: string;
 }
 
+export interface RestaurantDeliveryConfig {
+  maxDeliveryDistanceKm: number;
+  maxDeliveryMinutes: number;
+  supportedAreas: string[];
+  deliveryEnabled: boolean;
+  pickupEnabled: boolean;
+}
+
 export interface Restaurant {
   id: string;
   ownerId: string;
   name: string;
   description: string;
+  providerType?: 'RESTAURANT' | 'HOTEL' | 'BAKERY' | 'CAFE';
   cuisines: string[];
   fssaiNumber: string;
   imageUrl: string;
   location: GeoLocation;
+  pickupInstructions?: string;
+  deliveryConfig?: RestaurantDeliveryConfig;
   phone: string;
   isOpen: boolean;
   rating: number;
   reviewCount: number;
   avgPrepMinutes: number;
+}
+
+export interface NearbyProvider {
+  id: string;
+  name: string;
+  markerKind: 'RESTAURANT' | 'FESTIVAL' | 'BAKERY';
+  rating: number;
+  reviewCount: number;
+  cuisines: string[];
+  imageUrl: string;
+  isOpen: boolean;
+  location: GeoLocation;
+  straightDistanceKm: number;
+  estimatedRoadDistanceKm: number;
+  estimatedTravelMinutes: number;
+  distanceLabel: string;
+  availableListingsCount: number;
+  totalMealsAvailable: number;
+  startingDiscountedPrice: number | null;
+  maxDiscountPercent: number;
+  earliestPickupDeadline: string | null;
+  deliveryEligible: boolean;
+  takeawayEligible: boolean;
+  topListings: FoodListingView[];
+}
+
+export interface RouteInfo {
+  provider: string;
+  isSimulated: boolean;
+  isEstimatedDurationOnly?: boolean;
+  profile?: 'driving' | 'walking' | 'cycling';
+  distanceKm: number;
+  durationMinutes: number;
+  coordinates: [number, number][];
+  alternatives?: Array<{
+    distanceKm: number;
+    durationMinutes: number;
+    coordinates: [number, number][];
+    summary: string;
+  }>;
 }
 
 export interface RegularMenuItem {

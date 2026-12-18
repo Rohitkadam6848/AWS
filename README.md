@@ -61,6 +61,35 @@ uvicorn app:app --reload --port 8000
 
 ---
 
+## Mapbox Setup & Geospatial Intelligence
+
+FeastSave uses **Mapbox GL JS**, **Mapbox Geocoding**, **Directions**, **Matrix**, **Isochrone**, and **Optimization APIs** (with automatic offline/rate-limit Pune road fallbacks clearly labeled as simulated estimates).
+
+### 1. Environment Variables
+- **Frontend (`frontend/.env`):** `VITE_MAPBOX_ACCESS_TOKEN=pk.your_public_token`
+  - Configure **URL restrictions** in your Mapbox Account Dashboard (`http://localhost:5173/*` and your production Amplify domain).
+  - Use a **public token (`pk.*`)** with read-only `styles:tiles`, `styles:read`, `fonts:read`, and `geocoding:read` scopes.
+- **Backend (`backend/.env`):** `MAPBOX_ACCESS_TOKEN=your_server_side_mapbox_token`
+  - Keep secret (`sk.*`) or server-side tokens strictly on the backend; never expose secret tokens to client bundles or commit `.env` files to GitHub.
+
+### 2. Cost Control & Geospatial Architecture
+- Debounced address search (minimum 3 characters, 280 ms debounce) with request cancellation (`AbortController`).
+- Straight-line distance (`haversineDistanceKm` + DynamoDB `GSI_GEO` geohash prefix + `[lng, lat]` GeoJSON `Point`) used for initial candidate shortlisting; **Mapbox Matrix API** runs only on top shortlisted NGO/restaurant candidates and caches results server-side with TTL.
+- Safety-first delivery routing: `optimizeDeliveryStops` prioritizes earliest `safeConsumptionDeadline` / `latestPickupTime` before minimizing travel distance.
+
+### 3. New & Extended Geospatial Endpoints (`/api/v1`)
+- `GET /geo/nearby-restaurants` — Geospatial radius & viewport-bounds restaurant/festival/bakery discovery
+- `GET /geo/festivals` — Event-filtered geographical festival food discovery
+- `POST /geo/route` — Mapbox Directions road route & alternative polylines
+- `POST /geo/optimize-route` — Safety-deadline-prioritized multi-stop optimization
+- `GET /geo/isochrone/:restaurantId` — Delivery travel-time polygon & coverage metadata
+- `PATCH /restaurants/:id/location` — Owner-verified location pin & delivery radius/area coverage
+- `GET /restaurants/:id/nearby-insights` — Privacy-preserving NGO meal needs & aggregated locality demand
+- `GET /ngo/nearby-donations` — Shortlisted NGO food donations with Matrix road travel feasibility
+- `GET /admin/geo-analytics` — Admin-only aggregated GeoJSON & heatmap analytics
+
+---
+
 ## Documentation
 - [Project Overview](docs/PROJECT_OVERVIEW.md)
 - [Functional Requirements & Roles](docs/REQUIREMENTS.md)

@@ -3,10 +3,48 @@ import { DietaryType, NotificationItem, User } from '../types/api';
 
 const AUTH_STORAGE_KEY = 'feastsave_auth_v1';
 
+export interface ActiveLocationState {
+  label: string;
+  formattedAddress: string;
+  locality: string;
+  area: string;
+  city: string;
+  state: string;
+  country: string;
+  postalCode: string;
+  lat: number;
+  lng: number;
+  source: 'PRESET' | 'GPS' | 'SEARCH' | 'SAVED';
+}
+
+const DEFAULT_LOCATION: ActiveLocationState = {
+  label: 'Koregaon Park, Pune',
+  formattedAddress: 'Koregaon Park, Pune, Maharashtra, India',
+  locality: 'Koregaon Park',
+  area: 'All Pune',
+  city: 'Pune',
+  state: 'Maharashtra',
+  country: 'India',
+  postalCode: '411001',
+  lat: 18.5362,
+  lng: 73.894,
+  source: 'PRESET',
+};
+
+const AREA_COORDS: Record<string, { lat: number; lng: number; postalCode: string }> = {
+  'All Pune': { lat: 18.5362, lng: 73.894, postalCode: '411001' },
+  'Koregaon Park': { lat: 18.5362, lng: 73.894, postalCode: '411001' },
+  Baner: { lat: 18.559, lng: 73.7868, postalCode: '411045' },
+  'Viman Nagar': { lat: 18.5679, lng: 73.9143, postalCode: '411014' },
+  Shivajinagar: { lat: 18.5308, lng: 73.8475, postalCode: '411005' },
+};
+
 interface AuthState {
   user: User | null;
   token: string | null;
   selectedArea: string;
+  activeLocation: ActiveLocationState;
+  locationPermission: 'prompt' | 'granted' | 'denied' | 'unavailable';
   recentSearches: string[];
 }
 
@@ -20,6 +58,8 @@ function loadInitialAuth(): AuthState {
           user: parsed.user || null,
           token: parsed.token || null,
           selectedArea: parsed.selectedArea || 'All Pune',
+          activeLocation: parsed.activeLocation || DEFAULT_LOCATION,
+          locationPermission: parsed.locationPermission || 'prompt',
           recentSearches: Array.isArray(parsed.recentSearches) ? parsed.recentSearches : [],
         };
       }
@@ -27,7 +67,14 @@ function loadInitialAuth(): AuthState {
   } catch {
     // ignore storage errors
   }
-  return { user: null, token: null, selectedArea: 'All Pune', recentSearches: [] };
+  return {
+    user: null,
+    token: null,
+    selectedArea: 'All Pune',
+    activeLocation: DEFAULT_LOCATION,
+    locationPermission: 'prompt',
+    recentSearches: [],
+  };
 }
 
 function persistAuth(state: AuthState) {
@@ -56,6 +103,34 @@ const authSlice = createSlice({
     },
     setSelectedArea: (state, action: PayloadAction<string>) => {
       state.selectedArea = action.payload;
+      const preset = AREA_COORDS[action.payload];
+      if (preset) {
+        state.activeLocation = {
+          label: action.payload,
+          formattedAddress: `${action.payload}, Pune, Maharashtra, India`,
+          locality: action.payload === 'All Pune' ? 'Koregaon Park' : action.payload,
+          area: action.payload,
+          city: 'Pune',
+          state: 'Maharashtra',
+          country: 'India',
+          postalCode: preset.postalCode,
+          lat: preset.lat,
+          lng: preset.lng,
+          source: 'PRESET',
+        };
+      }
+      persistAuth(state);
+    },
+    setActiveLocation: (state, action: PayloadAction<ActiveLocationState>) => {
+      state.activeLocation = action.payload;
+      state.selectedArea = action.payload.area || action.payload.locality || state.selectedArea;
+      persistAuth(state);
+    },
+    setLocationPermission: (
+      state,
+      action: PayloadAction<'prompt' | 'granted' | 'denied' | 'unavailable'>
+    ) => {
+      state.locationPermission = action.payload;
       persistAuth(state);
     },
     toggleFavoriteLocal: (state, action: PayloadAction<string>) => {
@@ -241,8 +316,15 @@ const notificationsSlice = createSlice({
   },
 });
 
-export const { setSession, logout, setSelectedArea, toggleFavoriteLocal, addRecentSearch } =
-  authSlice.actions;
+export const {
+  setSession,
+  logout,
+  setSelectedArea,
+  setActiveLocation,
+  setLocationPermission,
+  toggleFavoriteLocal,
+  addRecentSearch,
+} = authSlice.actions;
 export const { addToCart, updateQuantity, clearCart } = cartSlice.actions;
 export const {
   setNotificationsData,

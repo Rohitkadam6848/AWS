@@ -145,28 +145,14 @@ export function calculateOrderQuote(input: OrderQuoteInput, now: Date = new Date
       }
 
       const sellerRest = listing.sellerType === 'RESTAURANT' ? state.restaurants[listing.sellerId] : undefined;
-      if (input.fulfillmentType === 'DELIVERY' && sellerRest?.deliveryConfig) {
-        if (!sellerRest.deliveryConfig.deliveryEnabled) {
-          throw new AppError(409, 'DELIVERY_DISABLED', 'Restaurant currently allows pickup only');
-        }
-        if (input.deliveryAddress) {
-          const dist = haversineDistanceKm(
-            listing.location.lat,
-            listing.location.lng,
-            input.deliveryAddress.lat,
-            input.deliveryAddress.lng
-          );
-          if (dist > sellerRest.deliveryConfig.maxDeliveryDistanceKm) {
-            throw new AppError(
-              409,
-              'OUTSIDE_DELIVERY_COVERAGE',
-              `Delivery address is ${dist} km away, outside restaurant's ${sellerRest.deliveryConfig.maxDeliveryDistanceKm} km delivery coverage.`
-            );
-          }
-        }
+      if (input.fulfillmentType === 'DELIVERY' && sellerRest?.deliveryConfig && !sellerRest.deliveryConfig.deliveryEnabled) {
+        throw new AppError(409, 'DELIVERY_INFEASIBLE', 'Restaurant currently allows takeaway pickup only', {
+          takeawayEligible: true,
+          recommendedFulfillment: 'TAKEAWAY',
+        });
       }
       if (input.fulfillmentType === 'TAKEAWAY' && sellerRest?.deliveryConfig && !sellerRest.deliveryConfig.pickupEnabled) {
-        throw new AppError(409, 'PICKUP_DISABLED', 'Restaurant currently allows delivery only');
+        throw new AppError(409, 'TAKEAWAY_INFEASIBLE', 'Restaurant currently allows delivery only');
       }
 
       const feasibility = evaluateFulfillmentFeasibility(listing, batch, input.deliveryAddress, now);
@@ -175,6 +161,25 @@ export function calculateOrderQuote(input: OrderQuoteInput, now: Date = new Date
           takeawayEligible: feasibility.takeawayEligible,
           recommendedFulfillment: feasibility.recommendedFulfillment,
         });
+      }
+      if (input.fulfillmentType === 'DELIVERY' && input.deliveryAddress && sellerRest?.deliveryConfig) {
+        const dist = haversineDistanceKm(
+          listing.location.lat,
+          listing.location.lng,
+          input.deliveryAddress.lat,
+          input.deliveryAddress.lng
+        );
+        if (dist > sellerRest.deliveryConfig.maxDeliveryDistanceKm) {
+          throw new AppError(
+            409,
+            'DELIVERY_INFEASIBLE',
+            `Delivery address is ${dist} km away, outside restaurant's ${sellerRest.deliveryConfig.maxDeliveryDistanceKm} km delivery coverage.`,
+            {
+              takeawayEligible: feasibility.takeawayEligible,
+              recommendedFulfillment: feasibility.takeawayEligible ? 'TAKEAWAY' : 'BLOCKED',
+            }
+          );
+        }
       }
       if (input.fulfillmentType === 'TAKEAWAY' && !feasibility.takeawayEligible) {
         throw new AppError(409, 'TAKEAWAY_INFEASIBLE', feasibility.reasons.join(' '));
