@@ -1,0 +1,24 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+.aws-sam/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Environment & local runtime data
+.env
+.env.local
+.env.*.local
+backend/data/local-db.json
+*.log
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

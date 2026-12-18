@@ -1,0 +1,16 @@
+{
+  "name": "feastsave-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FeastSave – Intelligent Food Commerce, Surplus Rescue and Sustainable Delivery Platform",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "test": "npm --prefix backend test && npm --prefix frontend test",
+    "test:backend": "npm --prefix backend test",
+    "test:frontend": "npm --prefix frontend test",
+    "lint": "npm --prefix backend run lint && npm --prefix frontend run lint",
+    "seed": "npm --prefix backend run seed"
+  }
+}

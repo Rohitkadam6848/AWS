@@ -1,0 +1,135 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: FeastSave - Intelligent Food Commerce, Surplus Rescue and Sustainable Delivery Platform
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  JwtSecret:
+    Type: String
+    NoEcho: true
+    Default: change-me-in-aws-secrets-manager
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 20
+    MemorySize: 512
+    Environment:
+      Variables:
+        NODE_ENV: production
+        DB_MODE: dynamodb
+        DYNAMODB_TABLE_NAME: !Ref FeastSaveTable
+        S3_BUCKET_NAME: !Ref FeastSaveMediaBucket
+        AUTH_MODE: local
+        JWT_SECRET: !Ref JwtSecret
+
+Resources:
+  FeastSaveTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub FeastSaveMain-${Stage}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  FeastSaveMediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub feastsave-media-${Stage}-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  FeastSaveUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub FeastSaveUsers-${Stage}
+      AutoVerifiedAttributes: [email]
+      UsernameAttributes: [email]
+
+  FeastSaveUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub FeastSaveWeb-${Stage}
+      UserPoolId: !Ref FeastSaveUserPool
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+
+  FeastSaveApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/dist
+      Handler: handlers/lambda.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref FeastSaveTable
+        - S3CrudPolicy:
+            BucketName: !Ref FeastSaveMediaBucket
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+                - geo:CalculateRoute
+              Resource: '*'
+      Events:
+        ApiProxy:
+          Type: HttpApi
+          Properties:
+            Path: /api/v1/{proxy+}
+            Method: ANY
+        PricingRefreshSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(15 minutes)
+            Input: '{"source":"aws.events","action":"reprice-and-donate"}'
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway Endpoint URL
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/api/v1"
+  TableName:
+    Value: !Ref FeastSaveTable
+  MediaBucket:
+    Value: !Ref FeastSaveMediaBucket
+  CognitoUserPoolId:
+    Value: !Ref FeastSaveUserPool
