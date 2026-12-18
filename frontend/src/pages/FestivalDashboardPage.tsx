@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { FiGift } from 'react-icons/fi';
-import { LuHeartHandshake, LuQrCode, LuSparkles } from 'react-icons/lu';
+import { Gift, HandHeart, QrCode, Sparkles } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { useLocation } from 'react-router-dom';
 import { SellerNgoRequestsPanel } from '../components/SellerNgoRequestsPanel';
+import { StatCard } from '../components/ui';
 import { apiRequest } from '../services/api';
 import { RootState } from '../store/store';
 import { DonationClaim, FestivalEvent, FoodListingView, Order } from '../types/api';
@@ -36,10 +36,10 @@ export const FestivalDashboardPage: React.FC = () => {
       apiRequest<{ claims: DonationClaim[] }>('/donations/claims', { token }),
       apiRequest<{ orders: Order[] }>('/orders', { token }),
     ]).then(([l, f, c, o]) => {
-      setListings(l.listings);
-      setFestivals(f.festivals);
-      setClaims(c.claims);
-      setOrders(o.orders);
+      setListings(l.listings ?? []);
+      setFestivals(f.festivals ?? []);
+      setClaims(c.claims ?? []);
+      setOrders(o.orders ?? []);
     });
   };
 
@@ -93,30 +93,42 @@ export const FestivalDashboardPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-secondary">
-          <LuSparkles className="h-3.5 w-3.5" /> Christmas & Event Organizer Console
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF0F1] px-3 py-1 text-xs font-bold text-[#E23744]">
+          <Sparkles className="h-3.5 w-3.5" /> Christmas &amp; Event Organizer Console
         </span>
-        <h1 className="mt-2 font-display text-2xl font-extrabold text-ink md:text-3xl">
-          Festival & Wedding Surplus Control Center
-        </h1>
+        <h2 className="mt-2 font-display text-2xl font-bold text-[#1C1C1C] md:text-3xl">
+          Festival &amp; Wedding Surplus Control Center
+        </h2>
       </div>
 
       {feedback && (
-        <div className="rounded-xl bg-primary-light px-4 py-3 text-xs font-semibold text-primary-dark">
+        <div className="rounded-xl border border-[#24963F]/25 bg-[#EAF7EE] px-4 py-3 text-xs font-semibold text-[#24963F]">
           {feedback}
         </div>
       )}
 
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard title="Active Events" value={festivals.length} accent="red" />
+        <StatCard title="Bulk Batches" value={listings.length} accent="amber" />
+        <StatCard title="NGO Claims" value={claims.length} accent="green" />
+        <StatCard title="Festival Orders" value={orders.length} accent="neutral" />
+      </div>
+
       {section === 'events' && (
         <div className="grid gap-4 md:grid-cols-2">
           {festivals.map((f) => (
-            <div key={f.id} className="rounded-2xl border border-[#E5E7EB] bg-white p-5 text-xs shadow-sm">
-              <div className="font-bold text-secondary">{f.category} • {f.status}</div>
-              <div className="mt-1 font-display text-base font-bold text-ink">{f.name}</div>
-              <p className="mt-1 text-muted">{f.description}</p>
+            <div
+              key={f.id}
+              className="rounded-2xl border border-[#E8E8E8] bg-white p-5 text-xs shadow-card"
+            >
+              <div className="font-bold text-[#E23744]">
+                {f.category} • {f.status}
+              </div>
+              <div className="mt-1 font-display text-base font-bold text-[#1C1C1C]">{f.name}</div>
+              <p className="mt-1 text-[#696969]">{f.description}</p>
               <div className="mt-3 flex gap-4 font-semibold">
                 <span>Prepared: {f.preparedFoodMeals}</span>
-                <span>Surplus Pool: {f.surplusCalculatedMeals}</span>
+                <span className="text-[#24963F]">Surplus Pool: {f.surplusCalculatedMeals}</span>
               </div>
             </div>
           ))}
@@ -124,50 +136,60 @@ export const FestivalDashboardPage: React.FC = () => {
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-            <FiGift className="h-5 w-5 text-secondary" /> Festival Bulk Surplus Batches
-          </h2>
+        <div className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
+          <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
+            <Gift className="h-5 w-5 text-[#E23744]" /> Festival Bulk Surplus Batches
+          </h3>
           {listings.map((l) => (
-            <div key={l.id} className="space-y-2 rounded-xl border border-[#E5E7EB] p-4 text-xs">
-              <div className="flex justify-between font-bold text-ink">
+            <div
+              key={l.id}
+              className="space-y-2 rounded-xl border border-[#E8E8E8] p-4 text-xs"
+            >
+              <div className="flex justify-between font-bold text-[#1C1C1C]">
                 <span>{l.title}</span>
-                <span className="text-primary">₹{l.currentPrice} (Orig ₹{l.originalPrice})</span>
+                <span className="text-[#24963F]">
+                  ₹{l.currentPrice} (Orig ₹{l.originalPrice})
+                </span>
               </div>
-              <div className="text-muted">
+              <div className="text-[#696969]">
                 Available: <strong>{l.availableQuantity}</strong> / {l.totalQuantity} • Sold:{' '}
                 {l.soldQuantity} • Donated: {l.donatedQuantity}
               </div>
               <button
                 type="button"
                 onClick={() => triggerSellToDonate(l.id)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 font-semibold text-white hover:bg-primary-dark"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#24963F] px-3 py-2 font-semibold text-white transition hover:bg-[#1e7e34]"
               >
-                <LuHeartHandshake className="h-3.5 w-3.5" /> Offer Remaining to Verified NGOs
+                <HandHeart className="h-3.5 w-3.5" /> Offer Remaining to Verified NGOs
               </button>
             </div>
           ))}
         </div>
 
-        <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-            <LuQrCode className="h-5 w-5 text-primary" /> NGO Claims & Takeaway Handover
-          </h2>
+        <div className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
+          <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
+            <QrCode className="h-5 w-5 text-[#24963F]" /> NGO Claims &amp; Takeaway Handover
+          </h3>
 
           {claims.map((c) => (
-            <div key={c.id} className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 text-xs">
+            <div
+              key={c.id}
+              className="rounded-xl border border-[#24963F]/25 bg-[#EAF7EE]/50 p-3 text-xs"
+            >
               <div className="flex justify-between font-bold">
                 <span>
                   {c.ngoName} ({c.quantity} meals)
                 </span>
-                <span className="text-primary">{c.status}</span>
+                <span className="text-[#24963F]">{c.status}</span>
               </div>
-              <div className="mt-1 text-muted">OTP: {c.otp} • Token: {c.qrTokenCode}</div>
+              <div className="mt-1 text-[#696969]">
+                OTP: {c.otp} • Token: {c.qrTokenCode}
+              </div>
               {c.status === 'CLAIMED' && (
                 <button
                   type="button"
                   onClick={() => verifyDonation(c.id, c.otp)}
-                  className="mt-2 rounded-lg bg-primary px-3 py-1.5 font-semibold text-white"
+                  className="mt-2 rounded-lg bg-[#24963F] px-3 py-1.5 font-semibold text-white"
                 >
                   Verify NGO Collection
                 </button>
@@ -178,18 +200,18 @@ export const FestivalDashboardPage: React.FC = () => {
           {orders
             .filter((o) => o.fulfillmentType === 'TAKEAWAY' && o.status !== 'COLLECTED')
             .map((o) => (
-              <div key={o.id} className="rounded-xl border border-[#E5E7EB] p-3 text-xs">
-                <div className="font-bold">
-                  Takeaway #{o.id} — {o.customerName}
+              <div key={o.id} className="rounded-xl border border-[#E8E8E8] p-3 text-xs">
+                <div className="font-bold text-[#1C1C1C]">
+                  Takeaway #{o.id} &mdash; {o.customerName}
                 </div>
-                <div className="text-muted">
+                <div className="text-[#696969]">
                   OTP: {o.pickupOtp} • Status: {o.status}
                 </div>
                 {o.pickupTokenCode && o.pickupOtp && (
                   <button
                     type="button"
                     onClick={() => verifyTakeawayOrder(o.pickupTokenCode!, o.pickupOtp!)}
-                    className="mt-2 rounded-lg bg-secondary px-3 py-1.5 font-semibold text-white"
+                    className="mt-2 rounded-lg bg-[#E23744] px-3 py-1.5 font-semibold text-white"
                   >
                     Verify Guest Takeaway OTP
                   </button>

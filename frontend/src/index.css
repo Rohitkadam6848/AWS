@@ -3,12 +3,42 @@
 @tailwind utilities;
 
 @layer base {
+  html,
   body {
-    background-color: #F8FAF5;
-    color: #17251C;
-    font-family: 'Inter', system-ui, sans-serif;
+    background-color: #ffffff;
+    color: #1c1c1c;
+    font-family: 'Inter', 'Plus Jakarta Sans', 'Poppins', system-ui, sans-serif;
+    overflow-x: hidden;
   }
-  h1, h2, h3, h4 {
-    font-family: 'Manrope', 'Inter', system-ui, sans-serif;
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: 'Poppins', 'Inter', system-ui, sans-serif;
+    letter-spacing: -0.015em;
   }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.line-clamp-1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }

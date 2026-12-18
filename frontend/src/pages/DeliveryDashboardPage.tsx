@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  FiAlertTriangle,
-  FiCheckCircle,
-  FiMapPin,
-  FiMessageCircle,
-  FiNavigation,
-} from 'react-icons/fi';
-import { LuBike } from 'react-icons/lu';
+  AlertTriangle,
+  Bike,
+  CheckCircle2,
+  MapPin,
+  MessageCircle,
+  Navigation,
+} from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { ChatDrawer } from '../components/ChatDrawer';
 import { useSocket } from '../hooks/useSocket';
@@ -165,26 +165,27 @@ export const DeliveryDashboardPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
         <div>
-          <h1 className="font-display text-2xl font-extrabold text-ink md:text-3xl">
+          <h1 className="font-display text-2xl font-bold text-[#1C1C1C] md:text-3xl">
             Delivery Partner Console
           </h1>
-          <p className="text-xs text-muted">
-            GPS Status: <strong>{gpsStatus}</strong> • Pull over safely before interacting.
+          <p className="text-xs text-[#696969]">
+            GPS Status: <strong className="text-[#1C1C1C]">{gpsStatus}</strong> • Pull over safely
+            before interacting.
           </p>
         </div>
         {profile && (
           <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-canvas px-4 py-2 text-xs">
+            <div className="rounded-xl bg-[#F8F8F8] px-4 py-2 text-xs">
               Deliveries: <strong>{profile.totalDeliveries}</strong> • Earnings:{' '}
-              <strong className="text-primary">₹{profile.totalEarningsInr}</strong>
+              <strong className="text-[#24963F]">₹{profile.totalEarningsInr}</strong>
             </div>
             <button
               type="button"
               onClick={toggleOnline}
-              className={`rounded-xl px-5 py-2.5 text-xs font-bold text-white ${
-                profile.isOnline ? 'bg-primary' : 'bg-slate-500'
+              className={`rounded-xl px-5 py-2.5 text-xs font-bold text-white transition ${
+                profile.isOnline ? 'bg-[#24963F]' : 'bg-[#696969]'
               }`}
             >
               {profile.isOnline ? 'Online' : 'Offline'}
@@ -194,33 +195,34 @@ export const DeliveryDashboardPage: React.FC = () => {
       </div>
 
       {msg && (
-        <div className="rounded-xl bg-primary-light p-3 text-xs font-semibold text-primary-dark">
+        <div className="rounded-xl border border-[#24963F]/25 bg-[#EAF7EE] p-3 text-xs font-semibold text-[#24963F]">
           {msg}
         </div>
       )}
 
       <div className="grid gap-6 md:grid-cols-2">
-        <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-            <LuBike className="h-5 w-5 text-secondary" /> Nearby Feasible Requests ({available.length})
+        <div className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
+            <Bike className="h-5 w-5 text-[#E23744]" /> Nearby Feasible Requests ({available.length})
           </h2>
           {available.length === 0 ? (
-            <p className="text-xs text-muted">No open delivery jobs right now.</p>
+            <p className="text-xs text-[#696969]">No open delivery jobs right now.</p>
           ) : (
             available.map((j) => (
-              <div key={j.id} className="rounded-xl border border-[#E5E7EB] p-4 text-xs">
+              <div key={j.id} className="rounded-xl border border-[#E8E8E8] p-4 text-xs">
                 <div className="flex justify-between font-bold">
                   <span>{j.sellerName}</span>
-                  <span className="text-primary">Payout ₹{j.payoutInr}</span>
+                  <span className="text-[#24963F]">Payout ₹{j.payoutInr}</span>
                 </div>
-                <div className="mt-1 flex items-center gap-1 text-muted">
-                  <FiMapPin className="h-3.5 w-3.5" />
-                  {j.pickupLocation.area} → {j.dropLocation.area} ({j.distanceKm} km, ~{j.estimatedMinutes}m)
+                <div className="mt-1 flex items-center gap-1 text-[#696969]">
+                  <MapPin className="h-3.5 w-3.5 text-[#E23744]" />
+                  {j.pickupLocation.area} &rarr; {j.dropLocation.area} ({j.distanceKm} km, ~
+                  {j.estimatedMinutes}m)
                 </div>
                 <button
                   type="button"
                   onClick={() => acceptJob(j.id)}
-                  className="mt-3 w-full rounded-xl bg-primary py-3 text-xs font-bold text-white hover:bg-primary-dark"
+                  className="mt-3 w-full rounded-xl bg-[#E23744] py-3 text-xs font-bold text-white transition hover:bg-[#CB202D]"
                 >
                   Accept Delivery
                 </button>
@@ -229,28 +231,32 @@ export const DeliveryDashboardPage: React.FC = () => {
           )}
         </div>
 
-        <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-            <FiCheckCircle className="h-5 w-5 text-primary" /> Active & Completed Deliveries
+        <div className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
+            <CheckCircle2 className="h-5 w-5 text-[#24963F]" /> Active &amp; Completed Deliveries
           </h2>
           {myJobs.map((j) => {
             const conv = conversations.find((c) => c.orderId === j.orderId);
             const active = ['ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY'].includes(j.status);
             return (
-              <div key={j.id} className="space-y-2 rounded-xl border border-[#E5E7EB] p-4 text-xs">
+              <div
+                key={j.id}
+                className="space-y-2 rounded-xl border border-[#E8E8E8] p-4 text-xs"
+              >
                 <div className="flex justify-between font-bold">
                   <span>
                     {j.orderId} • {j.customerName}
                   </span>
-                  <span className="text-primary">{j.status}</span>
+                  <span className="text-[#E23744]">{j.status}</span>
                 </div>
-                <div className="text-muted">
-                  Pickup OTP: <strong>{j.pickupOtp}</strong> • Drop OTP: <strong>{j.deliveryOtp}</strong>
+                <div className="text-[#696969]">
+                  Pickup OTP: <strong>{j.pickupOtp}</strong> • Drop OTP:{' '}
+                  <strong>{j.deliveryOtp}</strong>
                 </div>
                 {j.safetyDelayAlert && (
-                  <div className="flex items-center gap-1.5 rounded-lg bg-red-50 p-2 text-[11px] font-semibold text-red-700">
-                    <FiAlertTriangle className="h-4 w-4 shrink-0" />
-                    Safety Deadline Warning — Do not hand over expired food.
+                  <div className="flex items-center gap-1.5 rounded-lg bg-[#FEF2F2] p-2 text-[11px] font-semibold text-[#DC2626]">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    Safety Deadline Warning &mdash; Do not hand over expired food.
                   </div>
                 )}
 
@@ -263,16 +269,16 @@ export const DeliveryDashboardPage: React.FC = () => {
                           gpsActiveForId === j.id ? stopGpsSharing() : startBrowserGps(j.id)
                         }
                         className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 font-bold text-white ${
-                          gpsActiveForId === j.id ? 'bg-red-600' : 'bg-primary-dark'
+                          gpsActiveForId === j.id ? 'bg-[#DC2626]' : 'bg-[#1C1C1C]'
                         }`}
                       >
-                        <FiNavigation className="h-3.5 w-3.5" />
+                        <Navigation className="h-3.5 w-3.5" />
                         {gpsActiveForId === j.id ? 'Stop GPS' : 'Share Live GPS'}
                       </button>
                       <button
                         type="button"
                         onClick={() => simulateGpsStep(j)}
-                        className="rounded-xl border border-[#E5E7EB] bg-canvas px-3 py-2 font-semibold text-ink hover:border-primary"
+                        className="rounded-xl border border-[#E8E8E8] bg-[#F8F8F8] px-3 py-2 font-semibold text-[#1C1C1C] hover:border-[#E23744]"
                       >
                         Simulate GPS Step
                       </button>
@@ -282,9 +288,9 @@ export const DeliveryDashboardPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setActiveChatConvId(conv.id)}
-                      className="inline-flex items-center gap-1 rounded-xl border border-primary px-3 py-2 font-bold text-primary"
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#E23744] px-3 py-2 font-bold text-[#E23744] hover:bg-[#FFF0F1]"
                     >
-                      <FiMessageCircle className="h-3.5 w-3.5" /> Chat Customer
+                      <MessageCircle className="h-3.5 w-3.5" /> Chat Customer
                       {conv.unreadCount > 0 ? ` (${conv.unreadCount})` : ''}
                     </button>
                   )}
@@ -292,7 +298,7 @@ export const DeliveryDashboardPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => pickupJob(j.id, j.pickupOtp)}
-                      className="rounded-xl bg-secondary px-4 py-2 font-bold text-white"
+                      className="rounded-xl bg-[#F5A623] px-4 py-2 font-bold text-white"
                     >
                       Confirm Pickup OTP
                     </button>
@@ -301,7 +307,7 @@ export const DeliveryDashboardPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => completeJob(j.id, j.deliveryOtp)}
-                      className="rounded-xl bg-primary px-4 py-2 font-bold text-white"
+                      className="rounded-xl bg-[#24963F] px-4 py-2 font-bold text-white"
                     >
                       Complete Delivery OTP
                     </button>

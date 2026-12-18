@@ -5,23 +5,41 @@ export default {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#15803D',
-          dark: '#14532D',
-          accent: '#22C55E',
-          light: '#DCFCE7',
+          DEFAULT: '#E23744',
+          hover: '#CB202D',
+          dark: '#CB202D',
+          light: '#FFF0F1',
+          accent: '#24963F',
         },
         secondary: {
-          DEFAULT: '#F97316',
-          light: '#FFEDD5',
+          DEFAULT: '#24963F',
+          light: '#DCFCE7',
         },
-        canvas: '#F8FAF5',
-        ink: '#17251C',
-        muted: '#64748B',
-        line: '#E5E7EB',
+        success: {
+          DEFAULT: '#24963F',
+          light: '#EAF7EE',
+        },
+        warning: {
+          DEFAULT: '#F5A623',
+          light: '#FEF6E7',
+        },
+        danger: {
+          DEFAULT: '#DC2626',
+          light: '#FEF2F2',
+        },
+        canvas: '#FFFFFF',
+        surface: '#F8F8F8',
+        ink: '#1C1C1C',
+        muted: '#696969',
+        line: '#E8E8E8',
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
-        display: ['Manrope', '"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+        sans: ['Inter', '"Plus Jakarta Sans"', 'Poppins', 'system-ui', 'sans-serif'],
+        display: ['Poppins', 'Inter', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+      },
+      boxShadow: {
+        card: '0 2px 12px rgba(28, 28, 28, 0.06)',
+        elevated: '0 8px 28px rgba(28, 28, 28, 0.08)',
       },
     },
   },

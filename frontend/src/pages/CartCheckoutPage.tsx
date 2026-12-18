@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import {
-  FiAlertCircle,
-  FiCheckCircle,
-  FiMapPin,
-  FiMinus,
-  FiPlus,
-  FiTrash2,
-  FiTruck,
-} from 'react-icons/fi';
-import { LuStore } from 'react-icons/lu';
+  AlertCircle,
+  CheckCircle2,
+  MapPin,
+  Minus,
+  Plus,
+  Store,
+  Trash2,
+  Truck,
+} from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
+import { ConfirmationModal, EmptyState } from '../components/ui';
 import { apiRequest } from '../services/api';
 import { clearCart, RootState, updateQuantity } from '../store/store';
 import { Order } from '../types/api';
@@ -38,11 +39,14 @@ export const CartCheckoutPage: React.FC = () => {
   const [selectedAddressIdx, setSelectedAddressIdx] = useState(0);
   const [deliveryInstructions, setDeliveryInstructions] = useState('');
   const [pickupSlot, setPickupSlot] = useState('Next 30 minutes');
-  const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY_TEST' | 'UPI' | 'PAY_AT_PICKUP' | 'COD'>('RAZORPAY_TEST');
+  const [paymentMethod, setPaymentMethod] = useState<
+    'RAZORPAY_TEST' | 'UPI' | 'PAY_AT_PICKUP' | 'COD'
+  >('RAZORPAY_TEST');
   const [couponCode, setCouponCode] = useState('');
   const [quote, setQuote] = useState<QuoteBreakdown | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const savedAddresses = user?.addresses?.length
     ? user.addresses
@@ -137,57 +141,72 @@ export const CartCheckoutPage: React.FC = () => {
 
   if (cart.items.length === 0) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <h1 className="font-display text-2xl font-bold text-ink">Your FeastSave Cart is Empty</h1>
-        <p className="mt-2 text-sm text-muted">
-          Discover surplus dishes, surprise boxes, or regular restaurant meals in Pune.
-        </p>
-        <Link
-          to="/marketplace"
-          className="mt-5 inline-block rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white"
-        >
-          Browse Surplus Marketplace
-        </Link>
+      <div className="mx-auto max-w-3xl px-4 py-16">
+        <EmptyState
+          title="Your FeastSave Cart is Empty"
+          description="Discover surplus meals, surprise boxes, or freshly prepared restaurant dishes in Pune."
+          actionLabel="Explore Food Near You"
+          onAction={() => navigate('/marketplace')}
+        />
       </div>
     );
   }
 
+  const localSavings = cart.items.reduce(
+    (sum, item) => sum + Math.max(0, item.unitOriginalPrice - item.unitPrice) * item.quantity,
+    0
+  );
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-extrabold text-ink">Cart & Checkout</h1>
-          <p className="text-sm text-muted">
-            Seller: <strong>{cart.sellerName}</strong> ({cart.orderType})
+          <h1 className="font-display text-3xl font-bold text-[#1C1C1C]">Cart &amp; Checkout</h1>
+          <p className="text-sm text-[#696969]">
+            Ordering from <strong className="text-[#1C1C1C]">{cart.sellerName}</strong> •{' '}
+            {cart.orderType}
           </p>
         </div>
         <button
           type="button"
-          onClick={() => dispatch(clearCart())}
-          className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline"
+          onClick={() => setConfirmClearOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8E8E8] px-3 py-1.5 text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2]"
         >
-          <FiTrash2 className="h-3.5 w-3.5" /> Clear Cart
+          <Trash2 className="h-3.5 w-3.5" /> Clear Cart
         </button>
       </div>
 
+      <ConfirmationModal
+        open={confirmClearOpen}
+        title="Clear your cart?"
+        description="This will remove all selected dishes from your current order."
+        confirmLabel="Clear Cart"
+        variant="danger"
+        onConfirm={() => {
+          dispatch(clearCart());
+          setConfirmClearOpen(false);
+        }}
+        onCancel={() => setConfirmClearOpen(false)}
+      />
+
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+        <div className="space-y-5 lg:col-span-2">
           {/* Items */}
-          <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
+          <div className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
             {cart.items.map((item) => (
               <div
                 key={item.itemId}
-                className="flex items-center justify-between gap-4 border-b border-[#E5E7EB] pb-3 last:border-0 last:pb-0"
+                className="flex items-center justify-between gap-4 border-b border-[#F0F0F0] pb-3 last:border-0 last:pb-0"
               >
                 <div className="flex items-center gap-3">
                   <img
                     src={item.imageUrl}
                     alt={item.title}
-                    className="h-14 w-14 rounded-xl object-cover"
+                    className="h-14 w-14 rounded-xl object-cover bg-[#F8F8F8]"
                   />
                   <div>
-                    <div className="font-semibold text-ink">{item.title}</div>
-                    <div className="text-xs text-muted">
+                    <div className="font-semibold text-[#1C1C1C]">{item.title}</div>
+                    <div className="text-xs text-[#696969]">
                       ₹{item.unitPrice} each{' '}
                       {item.unitOriginalPrice > item.unitPrice && (
                         <span className="line-through">₹{item.unitOriginalPrice}</span>
@@ -195,25 +214,30 @@ export const CartCheckoutPage: React.FC = () => {
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 rounded-xl border border-[#E23744]/30 bg-[#FFF0F1] px-2 py-1">
                   <button
                     type="button"
+                    aria-label="Decrease item quantity"
                     onClick={() =>
                       dispatch(updateQuantity({ itemId: item.itemId, quantity: item.quantity - 1 }))
                     }
-                    className="rounded-lg border border-[#E5E7EB] p-1.5 hover:bg-canvas"
+                    className="rounded-lg p-1 text-[#E23744] hover:bg-white"
                   >
-                    <FiMinus className="h-3.5 w-3.5" />
+                    <Minus className="h-3.5 w-3.5" />
                   </button>
-                  <span className="w-6 text-center text-sm font-bold">{item.quantity}</span>
+                  <span className="w-6 text-center text-sm font-bold text-[#E23744]">
+                    {item.quantity}
+                  </span>
                   <button
                     type="button"
+                    aria-label="Increase item quantity"
+                    disabled={item.quantity >= item.maxQuantity}
                     onClick={() =>
                       dispatch(updateQuantity({ itemId: item.itemId, quantity: item.quantity + 1 }))
                     }
-                    className="rounded-lg border border-[#E5E7EB] p-1.5 hover:bg-canvas"
+                    className="rounded-lg p-1 text-[#E23744] hover:bg-white disabled:opacity-40"
                   >
-                    <FiPlus className="h-3.5 w-3.5" />
+                    <Plus className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
@@ -221,40 +245,42 @@ export const CartCheckoutPage: React.FC = () => {
           </div>
 
           {/* Fulfillment & Address */}
-          <div className="space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
-            <h2 className="font-display text-lg font-bold">Fulfillment & Delivery Details</h2>
+          <div className="space-y-4 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
+            <h2 className="font-display text-lg font-bold text-[#1C1C1C]">
+              Fulfillment &amp; Delivery Details
+            </h2>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setFulfillmentType('DELIVERY')}
-                className={`flex items-center gap-2 rounded-xl border p-3 text-left text-sm font-semibold ${
+                className={`flex items-center gap-2 rounded-xl border p-3.5 text-left text-sm font-semibold transition ${
                   fulfillmentType === 'DELIVERY'
-                    ? 'border-primary bg-primary-light text-primary-dark'
-                    : 'border-[#E5E7EB]'
+                    ? 'border-[#E23744] bg-[#FFF0F1] text-[#E23744]'
+                    : 'border-[#E8E8E8] text-[#1C1C1C] hover:bg-[#F8F8F8]'
                 }`}
               >
-                <FiTruck className="h-4 w-4" /> Home Delivery
+                <Truck className="h-4 w-4" /> Home Delivery
               </button>
               <button
                 type="button"
                 onClick={() => setFulfillmentType('TAKEAWAY')}
-                className={`flex items-center gap-2 rounded-xl border p-3 text-left text-sm font-semibold ${
+                className={`flex items-center gap-2 rounded-xl border p-3.5 text-left text-sm font-semibold transition ${
                   fulfillmentType === 'TAKEAWAY'
-                    ? 'border-primary bg-primary-light text-primary-dark'
-                    : 'border-[#E5E7EB]'
+                    ? 'border-[#E23744] bg-[#FFF0F1] text-[#E23744]'
+                    : 'border-[#E8E8E8] text-[#1C1C1C] hover:bg-[#F8F8F8]'
                 }`}
               >
-                <LuStore className="h-4 w-4" /> Takeaway (QR/OTP)
+                <Store className="h-4 w-4" /> Takeaway (QR/OTP)
               </button>
             </div>
 
             {fulfillmentType === 'DELIVERY' ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-ink">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-bold text-[#1C1C1C]">
                   <span className="inline-flex items-center gap-1">
-                    <FiMapPin className="h-3.5 w-3.5 text-secondary" /> Select Saved Address
+                    <MapPin className="h-3.5 w-3.5 text-[#E23744]" /> Select Saved Address
                   </span>
-                  <Link to="/profile" className="text-primary hover:underline">
+                  <Link to="/profile" className="text-[#E23744] hover:underline">
                     + Manage Addresses
                   </Link>
                 </div>
@@ -264,31 +290,31 @@ export const CartCheckoutPage: React.FC = () => {
                       key={addr.id}
                       type="button"
                       onClick={() => setSelectedAddressIdx(idx)}
-                      className={`rounded-xl border p-3 text-left text-xs ${
+                      className={`rounded-xl border p-3 text-left text-xs transition ${
                         selectedAddressIdx === idx
-                          ? 'border-primary bg-emerald-50/70'
-                          : 'border-[#E5E7EB] bg-canvas'
+                          ? 'border-[#E23744] bg-[#FFF0F1]/50'
+                          : 'border-[#E8E8E8] bg-[#F8F8F8]'
                       }`}
                     >
-                      <div className="font-bold text-ink">{addr.label}</div>
-                      <div className="text-muted">{addr.addressLine}</div>
+                      <div className="font-bold text-[#1C1C1C]">{addr.label}</div>
+                      <div className="text-[#696969]">{addr.addressLine}</div>
                     </button>
                   ))}
                 </div>
                 <input
                   value={deliveryInstructions}
                   onChange={(e) => setDeliveryInstructions(e.target.value)}
-                  placeholder="Delivery instructions (e.g. Ring bell, leave at gate)..."
-                  className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs"
+                  placeholder="Delivery instructions (e.g. Ring bell, leave at reception)..."
+                  className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs focus:border-[#E23744] focus:outline-none"
                 />
               </div>
             ) : (
-              <div className="flex items-center justify-between rounded-xl bg-canvas p-3 text-xs">
-                <span className="font-semibold">Preferred Pickup Slot</span>
+              <div className="flex items-center justify-between rounded-xl bg-[#F8F8F8] p-3.5 text-xs">
+                <span className="font-semibold text-[#1C1C1C]">Preferred Pickup Slot</span>
                 <select
                   value={pickupSlot}
                   onChange={(e) => setPickupSlot(e.target.value)}
-                  className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1 text-xs"
+                  className="rounded-lg border border-[#E8E8E8] bg-white px-2.5 py-1.5 text-xs"
                 >
                   <option>Next 30 minutes</option>
                   <option>30–60 minutes</option>
@@ -310,10 +336,10 @@ export const CartCheckoutPage: React.FC = () => {
                   key={val}
                   type="button"
                   onClick={() => setPaymentMethod(val)}
-                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                     paymentMethod === val
-                      ? 'border-secondary bg-orange-50 text-secondary'
-                      : 'border-[#E5E7EB] text-ink/75'
+                      ? 'border-[#E23744] bg-[#FFF0F1] text-[#E23744]'
+                      : 'border-[#E8E8E8] text-[#696969] hover:border-[#1C1C1C]'
                   }`}
                 >
                   {label}
@@ -326,7 +352,7 @@ export const CartCheckoutPage: React.FC = () => {
                 value={couponCode}
                 onChange={(e) => setCouponCode(e.target.value)}
                 placeholder="Apply coupon code..."
-                className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs focus:border-[#E23744] focus:outline-none"
               />
               <div className="flex flex-wrap gap-2 text-[11px]">
                 {['WINTERSAVE20', 'PUNERESCUE50'].map((c) => (
@@ -334,7 +360,7 @@ export const CartCheckoutPage: React.FC = () => {
                     key={c}
                     type="button"
                     onClick={() => setCouponCode(c)}
-                    className="rounded-lg border border-dashed border-primary bg-emerald-50 px-2.5 py-1 font-bold text-primary-dark"
+                    className="rounded-lg border border-dashed border-[#24963F] bg-[#EAF7EE] px-2.5 py-1 font-bold text-[#24963F]"
                   >
                     Tap to apply: {c}
                   </button>
@@ -345,19 +371,28 @@ export const CartCheckoutPage: React.FC = () => {
         </div>
 
         {/* Price Summary */}
-        <div className="h-fit space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
-          <h2 className="font-display text-lg font-bold">Price Breakdown</h2>
+        <div className="h-fit space-y-4 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
+          <h2 className="font-display text-lg font-bold text-[#1C1C1C]">Bill Summary</h2>
+
+          {(quote?.discountSavings || localSavings) > 0 && (
+            <div className="rounded-xl border border-[#24963F]/25 bg-[#EAF7EE] px-3.5 py-2.5 text-xs font-bold text-[#24963F]">
+              You save ₹{quote?.discountSavings ?? localSavings} on this order!
+            </div>
+          )}
 
           {!token && (
-            <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
-              Please <Link to="/login" className="font-bold underline">sign in</Link> to validate live
-              inventory, delivery feasibility, and place order.
+            <div className="rounded-xl bg-[#FEF6E7] p-3 text-xs text-[#1C1C1C]">
+              Please{' '}
+              <Link to="/login" className="font-bold text-[#E23744] underline">
+                sign in
+              </Link>{' '}
+              to validate live inventory, delivery feasibility, and place your order.
             </div>
           )}
 
           {quoteError && (
-            <div className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-xs text-red-700">
-              <FiAlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="flex items-start gap-2 rounded-xl bg-[#FEF2F2] p-3 text-xs text-[#DC2626]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{quoteError}</span>
             </div>
           )}
@@ -365,32 +400,32 @@ export const CartCheckoutPage: React.FC = () => {
           {quote && (
             <div className="space-y-2 text-xs">
               <div className="flex justify-between">
-                <span className="text-muted">Item Subtotal</span>
-                <span className="font-semibold">₹{quote.subtotalLocked}</span>
+                <span className="text-[#696969]">Item Subtotal</span>
+                <span className="font-semibold text-[#1C1C1C]">₹{quote.subtotalLocked}</span>
               </div>
               {quote.discountSavings > 0 && (
-                <div className="flex justify-between font-semibold text-primary">
+                <div className="flex justify-between font-semibold text-[#24963F]">
                   <span>Surplus Rescue Savings</span>
                   <span>-₹{quote.discountSavings}</span>
                 </div>
               )}
               {quote.couponDiscount > 0 && (
-                <div className="flex justify-between font-semibold text-primary">
+                <div className="flex justify-between font-semibold text-[#24963F]">
                   <span>Coupon Discount</span>
                   <span>-₹{quote.couponDiscount}</span>
                 </div>
               )}
               <div className="flex justify-between">
-                <span className="text-muted">Delivery Fee ({quote.distanceKm} km)</span>
-                <span>₹{quote.deliveryFee}</span>
+                <span className="text-[#696969]">Delivery Fee ({quote.distanceKm} km)</span>
+                <span className="text-[#1C1C1C]">₹{quote.deliveryFee}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">Packaging & GST (5%)</span>
-                <span>₹{quote.packagingFee + quote.taxAmount}</span>
+                <span className="text-[#696969]">Packaging &amp; GST (5%)</span>
+                <span className="text-[#1C1C1C]">₹{quote.packagingFee + quote.taxAmount}</span>
               </div>
-              <div className="flex justify-between border-t border-[#E5E7EB] pt-2 font-display text-lg font-extrabold">
+              <div className="flex justify-between border-t border-[#E8E8E8] pt-3 font-display text-lg font-extrabold">
                 <span>Total Payable</span>
-                <span className="text-primary-dark">₹{quote.totalAmount}</span>
+                <span className="text-[#1C1C1C]">₹{quote.totalAmount}</span>
               </div>
             </div>
           )}
@@ -399,10 +434,14 @@ export const CartCheckoutPage: React.FC = () => {
             type="button"
             disabled={submitting || (!!token && !!quoteError)}
             onClick={handleCheckout}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white shadow hover:bg-primary-dark disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E23744] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#CB202D] disabled:opacity-50"
           >
-            <FiCheckCircle className="h-4 w-4" />
-            {submitting ? 'Reserving Atomically...' : token ? 'Place Order' : 'Sign In to Checkout'}
+            <CheckCircle2 className="h-4 w-4" />
+            {submitting
+              ? 'Reserving Atomically...'
+              : token
+                ? 'Place Order'
+                : 'Sign In to Checkout'}
           </button>
         </div>
       </div>

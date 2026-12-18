@@ -45,11 +45,23 @@ export type OrderStatus =
   | 'REFUND_PENDING'
   | 'REFUNDED';
 
+export interface GeoJSONPoint {
+  type: 'Point';
+  coordinates: [number, number]; // [longitude, latitude]
+}
+
 export interface GeoLocation {
   area: string;
   city: string;
   addressLine: string;
   pincode?: string;
+  postalCode?: string;
+  locality?: string;
+  state?: string;
+  country?: string;
+  formattedAddress?: string;
+  geohash?: string;
+  geoPoint?: GeoJSONPoint;
   lat: number;
   lng: number;
 }
@@ -59,8 +71,15 @@ export interface UserAddress {
   label: string;
   addressLine: string;
   area: string;
+  locality?: string;
   city: string;
+  state?: string;
+  country?: string;
   pincode: string;
+  postalCode?: string;
+  formattedAddress?: string;
+  geohash?: string;
+  geoPoint?: GeoJSONPoint;
   lat: number;
   lng: number;
   isDefault: boolean;
@@ -93,16 +112,27 @@ export interface User {
   updatedAt: string;
 }
 
+export interface RestaurantDeliveryConfig {
+  maxDeliveryDistanceKm: number;
+  maxDeliveryMinutes: number;
+  supportedAreas: string[];
+  deliveryEnabled: boolean;
+  pickupEnabled: boolean;
+}
+
 export interface Restaurant {
   id: string;
   ownerId: string;
   name: string;
   description: string;
+  providerType?: 'RESTAURANT' | 'HOTEL' | 'BAKERY' | 'CAFE';
   cuisines: string[];
   fssaiNumber: string;
   fssaiDocUrl?: string;
   imageUrl: string;
   location: GeoLocation;
+  pickupInstructions?: string;
+  deliveryConfig?: RestaurantDeliveryConfig;
   phone: string;
   isOpen: boolean;
   verificationStatus: VerificationStatus;

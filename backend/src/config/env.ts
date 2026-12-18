@@ -29,6 +29,12 @@ export const config = {
     routeCalculatorName: process.env.AWS_LOCATION_ROUTE_CALCULATOR || '',
     placeIndexName: process.env.AWS_LOCATION_PLACE_INDEX || '',
   },
+  mapbox: {
+    accessToken: process.env.MAPBOX_ACCESS_TOKEN || '',
+    apiBaseUrl: 'https://api.mapbox.com',
+    requestTimeoutMs: Number(process.env.MAPBOX_TIMEOUT_MS || 4500),
+    cacheTtlMs: Number(process.env.MAPBOX_CACHE_TTL_MS || 5 * 60 * 1000),
+  },
   chat: {
     postCompletionWindowMinutes: Number(process.env.CHAT_POST_COMPLETION_MINUTES || 60),
     maxMessageLength: 1000,

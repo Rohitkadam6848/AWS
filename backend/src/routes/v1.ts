@@ -104,6 +104,21 @@ import {
 } from '../modules/payments/payments.service.js';
 import { applyDynamicPricingToListing, evaluateDynamicPrice } from '../modules/pricing/pricing.service.js';
 import { getTakeawayPass, verifyTakeawayCollection } from '../modules/takeaway/takeaway.service.js';
+import {
+  discoverFestivalFoodGeo,
+  discoverNearbyDonationsForNgo,
+  discoverNearbyRestaurantsAndFood,
+  getAdminGeoAnalytics,
+  getRestaurantNearbyInsights,
+  updateRestaurantLocationAndCoverage,
+} from '../modules/geo/geospatial.service.js';
+import {
+  getDirectionsRoute,
+  getIsochronePolygon,
+  getMapboxUsageStats,
+  optimizeDeliveryStops,
+} from '../modules/geo/mapbox.service.js';
+import { validateCoordinates } from '../modules/geo/geohash.js';
 import { openApiSpec } from '../shared/openapi.js';
 import { AppError, generateId, nowIso } from '../shared/utils.js';
 import { OrderStatus } from '../types/domain.js';
@@ -225,20 +240,81 @@ v1Router.post('/users/addresses', authenticate, (req: AuthenticatedRequest, res,
         label: z.string().min(1),
         addressLine: z.string().min(4),
         area: z.string().min(2),
+        locality: z.string().optional(),
         city: z.string().default('Pune'),
+        state: z.string().optional(),
+        country: z.string().optional(),
         pincode: z.string().min(4),
-        lat: z.number(),
-        lng: z.number(),
+        postalCode: z.string().optional(),
+        formattedAddress: z.string().optional(),
+        lat: z.number().min(-90).max(90),
+        lng: z.number().min(-180).max(180),
+        isDefault: z.boolean().optional(),
       }),
       req.body
     );
+    validateCoordinates(input.lat, input.lng);
     const addresses = dbStore.runTransaction((draft) => {
       const user = draft.users[req.user!.id];
-      user.addresses.push({ id: generateId('addr'), ...input, isDefault: false });
+      const shouldBeDefault = Boolean(input.isDefault) || user.addresses.length === 0;
+      if (shouldBeDefault) {
+        user.addresses.forEach((a) => {
+          a.isDefault = false;
+        });
+      }
+      user.addresses.push({
+        id: generateId('addr'),
+        ...input,
+        locality: input.locality || input.area,
+        state: input.state || 'Maharashtra',
+        country: input.country || 'India',
+        postalCode: input.postalCode || input.pincode,
+        formattedAddress: input.formattedAddress || `${input.addressLine}, ${input.area}, ${input.city}`,
+        geoPoint: { type: 'Point', coordinates: [input.lng, input.lat] },
+        isDefault: shouldBeDefault,
+      });
       user.updatedAt = nowIso();
       return user.addresses;
     });
     return sendOk(req, res, { addresses }, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.patch('/users/addresses/:addressId/default', authenticate, (req: AuthenticatedRequest, res, next) => {
+  try {
+    const addressId = String(req.params.addressId);
+    const addresses = dbStore.runTransaction((draft) => {
+      const user = draft.users[req.user!.id];
+      const target = user.addresses.find((a) => a.id === addressId);
+      if (!target) throw new AppError(404, 'ADDRESS_NOT_FOUND', 'Saved address not found');
+      user.addresses.forEach((a) => {
+        a.isDefault = a.id === addressId;
+      });
+      user.updatedAt = nowIso();
+      return user.addresses;
+    });
+    return sendOk(req, res, { addresses });
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.delete('/users/addresses/:addressId', authenticate, (req: AuthenticatedRequest, res, next) => {
+  try {
+    const addressId = String(req.params.addressId);
+    const addresses = dbStore.runTransaction((draft) => {
+      const user = draft.users[req.user!.id];
+      const idx = user.addresses.findIndex((a) => a.id === addressId);
+      if (idx < 0) throw new AppError(404, 'ADDRESS_NOT_FOUND', 'Saved address not found');
+      const wasDefault = user.addresses[idx].isDefault;
+      user.addresses.splice(idx, 1);
+      if (wasDefault && user.addresses[0]) user.addresses[0].isDefault = true;
+      user.updatedAt = nowIso();
+      return user.addresses;
+    });
+    return sendOk(req, res, { addresses });
   } catch (err) {
     next(err);
   }
@@ -1841,5 +1917,229 @@ v1Router.post(
   authorizeRoles('ADMIN'),
   (req: AuthenticatedRequest, res) => {
     return sendOk(req, res, reconcileExpiredRequestsAndOffers());
+  }
+);
+
+// ================= MAPBOX & GEOSPATIAL INTELLIGENCE =================
+v1Router.get('/geo/nearby-restaurants', (req: AuthenticatedRequest, res, next) => {
+  try {
+    const lat = req.query.lat ? Number(req.query.lat) : 18.5362;
+    const lng = req.query.lng ? Number(req.query.lng) : 73.894;
+    const radiusKm = req.query.radiusKm ? Number(req.query.radiusKm) : 10;
+
+    let bounds: { swLat: number; swLng: number; neLat: number; neLng: number } | undefined;
+    if (req.query.swLat && req.query.swLng && req.query.neLat && req.query.neLng) {
+      bounds = {
+        swLat: Number(req.query.swLat),
+        swLng: Number(req.query.swLng),
+        neLat: Number(req.query.neLat),
+        neLng: Number(req.query.neLng),
+      };
+    }
+
+    const data = discoverNearbyRestaurantsAndFood({
+      lat,
+      lng,
+      radiusKm,
+      bounds,
+      search: req.query.search ? String(req.query.search) : undefined,
+      dietaryType: req.query.dietaryType ? (String(req.query.dietaryType) as never) : undefined,
+      cuisine: req.query.cuisine ? String(req.query.cuisine) : undefined,
+      minRating: req.query.minRating ? Number(req.query.minRating) : undefined,
+      minDiscount: req.query.minDiscount ? Number(req.query.minDiscount) : undefined,
+      maxPrice: req.query.maxPrice ? Number(req.query.maxPrice) : undefined,
+      listingType: req.query.listingType ? String(req.query.listingType) : undefined,
+      fulfillment: req.query.fulfillment ? (String(req.query.fulfillment) as never) : undefined,
+      expiringSoon: req.query.expiringSoon === 'true',
+      minQuantity: req.query.minQuantity ? Number(req.query.minQuantity) : undefined,
+      sort: req.query.sort ? (String(req.query.sort) as never) : 'NEAREST',
+    });
+
+    return sendOk(req, res, data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.get('/geo/festivals', (req: AuthenticatedRequest, res, next) => {
+  try {
+    const category = req.query.category ? String(req.query.category) : undefined;
+    const lat = req.query.lat ? Number(req.query.lat) : undefined;
+    const lng = req.query.lng ? Number(req.query.lng) : undefined;
+    const events = discoverFestivalFoodGeo(category, lat, lng);
+    return sendOk(req, res, { festivals: events });
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.post('/geo/route', authenticate, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const input = parseBody(
+      z.object({
+        from: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
+        to: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
+        profile: z.enum(['driving', 'walking', 'cycling']).default('driving'),
+        alternatives: z.boolean().default(true),
+      }),
+      req.body
+    );
+    const route = await getDirectionsRoute(input.from, input.to, input.profile, input.alternatives);
+    return sendOk(req, res, { route });
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.post(
+  '/geo/optimize-route',
+  authenticate,
+  authorizeRoles('DELIVERY_PARTNER', 'NGO_PARTNER', 'ADMIN'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const input = parseBody(
+        z.object({
+          start: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
+          profile: z.enum(['driving', 'walking', 'cycling']).default('driving'),
+          stops: z
+            .array(
+              z.object({
+                id: z.string(),
+                label: z.string(),
+                lat: z.number().min(-90).max(90),
+                lng: z.number().min(-180).max(180),
+                safeDeadline: z.string().optional(),
+                pickupDeadline: z.string().optional(),
+              })
+            )
+            .max(11),
+        }),
+        req.body
+      );
+      const optimized = await optimizeDeliveryStops(input.start, input.stops, input.profile);
+      return sendOk(req, res, { optimized });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.get('/geo/isochrone/:restaurantId', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const rest = dbStore.getState().restaurants[String(req.params.restaurantId)];
+    if (!rest) return next(new AppError(404, 'RESTAURANT_NOT_FOUND', 'Restaurant not found'));
+    const maxMins = rest.deliveryConfig?.maxDeliveryMinutes || 30;
+    const contours = [Math.max(10, Math.round(maxMins * 0.5)), maxMins];
+    const isochrone = await getIsochronePolygon(rest.location, contours, 'driving');
+    return sendOk(req, res, {
+      restaurantId: rest.id,
+      deliveryConfig: rest.deliveryConfig || {
+        maxDeliveryDistanceKm: 12,
+        maxDeliveryMinutes: 30,
+        supportedAreas: [rest.location.area],
+        deliveryEnabled: true,
+        pickupEnabled: true,
+      },
+      isochrone,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.get(
+  '/geo/usage',
+  authenticate,
+  authorizeRoles('ADMIN'),
+  (req: AuthenticatedRequest, res) => {
+    return sendOk(req, res, { usage: getMapboxUsageStats() });
+  }
+);
+
+v1Router.patch(
+  '/restaurants/:id/location',
+  authenticate,
+  authorizeRoles('RESTAURANT_PARTNER', 'ADMIN'),
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      const input = parseBody(
+        z.object({
+          lat: z.number().min(-90).max(90),
+          lng: z.number().min(-180).max(180),
+          addressLine: z.string().min(4),
+          area: z.string().min(2),
+          city: z.string().optional(),
+          pincode: z.string().optional(),
+          formattedAddress: z.string().optional(),
+          pickupInstructions: z.string().optional(),
+          deliveryConfig: z
+            .object({
+              maxDeliveryDistanceKm: z.number().positive().max(30).optional(),
+              maxDeliveryMinutes: z.number().int().positive().max(90).optional(),
+              supportedAreas: z.array(z.string()).optional(),
+              deliveryEnabled: z.boolean().optional(),
+              pickupEnabled: z.boolean().optional(),
+            })
+            .optional(),
+        }),
+        req.body
+      );
+      const restaurant = updateRestaurantLocationAndCoverage(
+        String(req.params.id),
+        req.user!,
+        input
+      );
+      return sendOk(req, res, { restaurant });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.get(
+  '/restaurants/:id/nearby-insights',
+  authenticate,
+  authorizeRoles('RESTAURANT_PARTNER', 'ADMIN'),
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      const insights = getRestaurantNearbyInsights(String(req.params.id), req.user!);
+      return sendOk(req, res, insights);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.get(
+  '/ngo/nearby-donations',
+  authenticate,
+  authorizeRoles('NGO_PARTNER', 'ADMIN'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const data = await discoverNearbyDonationsForNgo(req.user!, {
+        maxDistanceKm: req.query.maxDistanceKm ? Number(req.query.maxDistanceKm) : 20,
+        minQuantity: req.query.minQuantity ? Number(req.query.minQuantity) : 1,
+        maxSafeMinutesLeft: req.query.maxSafeMinutesLeft
+          ? Number(req.query.maxSafeMinutesLeft)
+          : undefined,
+      });
+      return sendOk(req, res, data);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.get(
+  '/admin/geo-analytics',
+  authenticate,
+  authorizeRoles('ADMIN'),
+  (req: AuthenticatedRequest, res) => {
+    const analytics = getAdminGeoAnalytics({
+      city: req.query.city ? String(req.query.city) : undefined,
+      category: req.query.category ? String(req.query.category) : undefined,
+      activityStatus: req.query.activityStatus ? String(req.query.activityStatus) : undefined,
+    });
+    return sendOk(req, res, analytics);
   }
 );

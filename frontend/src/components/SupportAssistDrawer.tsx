@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FiCamera, FiHeadphones, FiSend, FiX } from 'react-icons/fi';
-import { LuBot } from 'react-icons/lu';
+import { Bot, Camera, Headphones, Send, X } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../services/api';
@@ -110,22 +109,22 @@ export const SupportAssistDrawer: React.FC = () => {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open FeastSave Assist"
-        className="fixed bottom-20 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-primary-dark px-4 py-3 text-xs font-bold text-white shadow-lg transition hover:bg-primary md:bottom-6"
+        className="fixed bottom-20 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-[#E23744] px-4 py-3 text-xs font-bold text-white shadow-elevated transition hover:bg-[#CB202D] md:bottom-6"
       >
-        <LuBot className="h-5 w-5 text-emerald-300" />
+        <Bot className="h-5 w-5" />
         <span className="hidden sm:inline">FeastSave Assist</span>
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-end bg-black/30 p-0 sm:p-4">
-          <div className="flex h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-[#E5E7EB] bg-white shadow-2xl sm:rounded-3xl">
-            <div className="flex items-center justify-between bg-primary-dark px-4 py-3 text-white">
+        <div className="fixed inset-0 z-50 flex items-end justify-end bg-black/35 p-0 sm:p-4">
+          <div className="flex h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-[#E8E8E8] bg-white shadow-elevated sm:rounded-3xl">
+            <div className="flex items-center justify-between bg-[#1C1C1C] px-4 py-3 text-white">
               <div className="flex items-center gap-2">
-                <LuBot className="h-5 w-5 text-emerald-300" />
+                <Bot className="h-5 w-5 text-[#E23744]" />
                 <div>
                   <div className="text-sm font-bold">FeastSave Assist (AI Support)</div>
-                  <div className="text-[10px] text-emerald-200">
-                    Connected to your real orders, tickets & policies
+                  <div className="text-[10px] text-white/75">
+                    Connected to your real orders, tickets &amp; policies
                   </div>
                 </div>
               </div>
@@ -135,41 +134,42 @@ export const SupportAssistDrawer: React.FC = () => {
                   onClick={() => setOpen(false)}
                   className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-white/25"
                 >
-                  <FiHeadphones className="h-3 w-3" /> Help Center
+                  <Headphones className="h-3 w-3" /> Help Center
                 </Link>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
                   className="rounded-lg p-1 hover:bg-white/10"
                 >
-                  <FiX className="h-4 w-4" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
             {!token ? (
               <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-                <LuBot className="h-10 w-10 text-primary" />
-                <p className="mt-2 text-sm font-semibold">Sign in to access order-linked AI support</p>
+                <Bot className="h-10 w-10 text-[#E23744]" />
+                <p className="mt-2 text-sm font-semibold text-[#1C1C1C]">
+                  Sign in to access order-linked AI support
+                </p>
                 <Link
                   to="/login"
                   onClick={() => setOpen(false)}
-                  className="mt-4 rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white"
+                  className="mt-4 rounded-xl bg-[#E23744] px-5 py-2.5 text-xs font-bold text-white"
                 >
                   Sign In
                 </Link>
               </div>
             ) : (
               <>
-                {/* Order Selector */}
-                <div className="border-b border-[#E5E7EB] bg-canvas px-4 py-2.5">
-                  <label className="block text-[10px] font-bold uppercase text-muted">
+                <div className="border-b border-[#E8E8E8] bg-[#F8F8F8] px-4 py-2.5">
+                  <label className="block text-[10px] font-bold uppercase text-[#696969]">
                     Select Affected Order
                   </label>
                   <select
                     value={selectedOrderId}
                     onChange={(e) => setSelectedOrderId(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs"
+                    className="mt-1 w-full rounded-xl border border-[#E8E8E8] bg-white px-2.5 py-1.5 text-xs"
                   >
                     <option value="">General Inquiry / Latest Order</option>
                     {orders.map((o) => (
@@ -180,12 +180,11 @@ export const SupportAssistDrawer: React.FC = () => {
                   </select>
                 </div>
 
-                {/* Chat Thread */}
                 <div className="flex-1 space-y-3 overflow-y-auto p-4">
                   {history.length === 0 && (
-                    <div className="rounded-2xl border border-[#E5E7EB] bg-canvas p-3 text-xs text-ink/80">
-                      Hi {user?.name?.split(' ')[0]}! I am <strong>FeastSave Assist</strong>. Tell me
-                      what went wrong with your order, or tap a quick issue below.
+                    <div className="rounded-2xl border border-[#E8E8E8] bg-[#F8F8F8] p-3 text-xs text-[#1C1C1C]">
+                      Hi {user?.name?.split(' ')[0]}! I am <strong>FeastSave Assist</strong>. Tell
+                      me what went wrong with your order, or tap a quick issue below.
                     </div>
                   )}
 
@@ -197,13 +196,13 @@ export const SupportAssistDrawer: React.FC = () => {
                       <div
                         className={`max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-xs ${
                           turn.role === 'USER'
-                            ? 'bg-primary text-white'
-                            : 'border border-[#E5E7EB] bg-canvas text-ink'
+                            ? 'bg-[#E23744] text-white'
+                            : 'border border-[#E8E8E8] bg-[#F8F8F8] text-[#1C1C1C]'
                         }`}
                       >
                         {turn.content}
                         {turn.ticketId && (
-                          <div className="mt-2 border-t border-emerald-900/10 pt-1.5 text-[11px] font-bold text-primary-dark">
+                          <div className="mt-2 border-t border-[#E8E8E8] pt-1.5 text-[11px] font-bold text-[#24963F]">
                             Ticket Created: #{turn.ticketId}{' '}
                             <Link
                               to="/support"
@@ -217,17 +216,20 @@ export const SupportAssistDrawer: React.FC = () => {
                       </div>
                     </div>
                   ))}
-                  {loading && <div className="text-xs italic text-muted">FeastSave Assist is checking policies...</div>}
+                  {loading && (
+                    <div className="text-xs italic text-[#696969]">
+                      FeastSave Assist is checking policies...
+                    </div>
+                  )}
                 </div>
 
-                {/* Quick Issue Chips */}
-                <div className="flex gap-1.5 overflow-x-auto border-t border-[#E5E7EB] px-3 py-2">
+                <div className="flex gap-1.5 overflow-x-auto border-t border-[#E8E8E8] px-3 py-2">
                   {QUICK_PROMPTS.map((qp) => (
                     <button
                       key={qp}
                       type="button"
                       onClick={() => sendToAssistant(qp)}
-                      className="shrink-0 rounded-full border border-[#E5E7EB] bg-white px-3 py-1 text-[11px] font-medium hover:border-primary hover:text-primary"
+                      className="shrink-0 rounded-full border border-[#E8E8E8] bg-white px-3 py-1 text-[11px] font-medium hover:border-[#E23744] hover:text-[#E23744]"
                     >
                       {qp}
                     </button>
@@ -235,7 +237,7 @@ export const SupportAssistDrawer: React.FC = () => {
                 </div>
 
                 {statusMsg && (
-                  <div className="bg-emerald-50 px-3 py-1.5 text-[10px] font-medium text-primary-dark">
+                  <div className="bg-[#EAF7EE] px-3 py-1.5 text-[10px] font-medium text-[#24963F]">
                     {statusMsg}
                   </div>
                 )}
@@ -245,29 +247,34 @@ export const SupportAssistDrawer: React.FC = () => {
                     e.preventDefault();
                     sendToAssistant(message);
                   }}
-                  className="flex items-center gap-2 border-t border-[#E5E7EB] p-3"
+                  className="flex items-center gap-2 border-t border-[#E8E8E8] p-3"
                 >
                   {lastTicketId && (
                     <label
                       title="Upload complaint evidence"
-                      className="cursor-pointer rounded-xl border border-[#E5E7EB] p-2 text-muted hover:border-primary hover:text-primary"
+                      className="cursor-pointer rounded-xl border border-[#E8E8E8] p-2 text-[#696969] hover:border-[#E23744] hover:text-[#E23744]"
                     >
-                      <FiCamera className="h-4 w-4" />
-                      <input type="file" accept="image/*" className="hidden" onChange={handleUploadEvidence} />
+                      <Camera className="h-4 w-4" />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleUploadEvidence}
+                      />
                     </label>
                   )}
                   <input
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder="Describe your order issue..."
-                    className="flex-1 rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs focus:border-primary focus:outline-none"
+                    className="flex-1 rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs focus:border-[#E23744] focus:outline-none"
                   />
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white hover:bg-primary-dark disabled:opacity-50"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E23744] text-white hover:bg-[#CB202D] disabled:opacity-50"
                   >
-                    <FiSend className="h-4 w-4" />
+                    <Send className="h-4 w-4" />
                   </button>
                 </form>
               </>

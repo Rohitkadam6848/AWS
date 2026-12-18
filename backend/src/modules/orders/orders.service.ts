@@ -5,6 +5,7 @@ import {
   generateId,
   generateOtp,
   generateSecureToken,
+  haversineDistanceKm,
   nowIso,
 } from '../../shared/utils.js';
 import {
@@ -80,6 +81,28 @@ export function calculateOrderQuote(input: OrderQuoteInput, now: Date = new Date
     sellerOwnerId = rest.ownerId;
     sellerType = 'RESTAURANT';
     sellerLocation = rest.location;
+    if (input.fulfillmentType === 'DELIVERY' && rest.deliveryConfig && !rest.deliveryConfig.deliveryEnabled) {
+      throw new AppError(409, 'DELIVERY_DISABLED', 'Restaurant currently allows pickup only');
+    }
+    if (input.fulfillmentType === 'TAKEAWAY' && rest.deliveryConfig && !rest.deliveryConfig.pickupEnabled) {
+      throw new AppError(409, 'PICKUP_DISABLED', 'Restaurant currently allows delivery only');
+    }
+    if (input.fulfillmentType === 'DELIVERY' && input.deliveryAddress && rest.deliveryConfig) {
+      const dist = haversineDistanceKm(
+        rest.location.lat,
+        rest.location.lng,
+        input.deliveryAddress.lat,
+        input.deliveryAddress.lng
+      );
+      if (dist > rest.deliveryConfig.maxDeliveryDistanceKm) {
+        throw new AppError(
+          409,
+          'OUTSIDE_DELIVERY_COVERAGE',
+          `Delivery address is ${dist} km away, outside restaurant's ${rest.deliveryConfig.maxDeliveryDistanceKm} km delivery coverage.`
+        );
+      }
+      maxDistanceKm = dist;
+    }
 
     for (const reqItem of input.items) {
       if (reqItem.quantity <= 0) throw new AppError(400, 'INVALID_QUANTITY', 'Quantity must be positive');
@@ -119,6 +142,31 @@ export function calculateOrderQuote(input: OrderQuoteInput, now: Date = new Date
           'INSUFFICIENT_INVENTORY',
           `Only ${listing.availableQuantity} unit(s) available for ${listing.title}`
         );
+      }
+
+      const sellerRest = listing.sellerType === 'RESTAURANT' ? state.restaurants[listing.sellerId] : undefined;
+      if (input.fulfillmentType === 'DELIVERY' && sellerRest?.deliveryConfig) {
+        if (!sellerRest.deliveryConfig.deliveryEnabled) {
+          throw new AppError(409, 'DELIVERY_DISABLED', 'Restaurant currently allows pickup only');
+        }
+        if (input.deliveryAddress) {
+          const dist = haversineDistanceKm(
+            listing.location.lat,
+            listing.location.lng,
+            input.deliveryAddress.lat,
+            input.deliveryAddress.lng
+          );
+          if (dist > sellerRest.deliveryConfig.maxDeliveryDistanceKm) {
+            throw new AppError(
+              409,
+              'OUTSIDE_DELIVERY_COVERAGE',
+              `Delivery address is ${dist} km away, outside restaurant's ${sellerRest.deliveryConfig.maxDeliveryDistanceKm} km delivery coverage.`
+            );
+          }
+        }
+      }
+      if (input.fulfillmentType === 'TAKEAWAY' && sellerRest?.deliveryConfig && !sellerRest.deliveryConfig.pickupEnabled) {
+        throw new AppError(409, 'PICKUP_DISABLED', 'Restaurant currently allows delivery only');
       }
 
       const feasibility = evaluateFulfillmentFeasibility(listing, batch, input.deliveryAddress, now);

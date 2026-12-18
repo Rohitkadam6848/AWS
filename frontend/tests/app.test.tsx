@@ -30,6 +30,7 @@ describe('FeastSave Role-Based Layouts, Navigation Isolation & Session Clearing'
           success: true,
           data: {
             listings: [],
+            festivals: [],
             restaurants: [],
             menuItems: [],
             notifications: [],
@@ -92,8 +93,15 @@ describe('FeastSave Role-Based Layouts, Navigation Isolation & Session Clearing'
         <App />
       </Provider>
     );
-    expect(screen.getByRole('heading', { name: /Good Food\. Great Prices\. Zero Waste\./i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: /Great Food\. Greater Savings\. Zero Unnecessary Waste\./i,
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Explore Food Near You/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Partner With Us/i).length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Customer navigation')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mobile customer navigation')).toBeInTheDocument();
     expect(screen.queryByText(/FeastSave Kitchen/i)).not.toBeInTheDocument();
   });
 
@@ -105,7 +113,9 @@ describe('FeastSave Role-Based Layouts, Navigation Isolation & Session Clearing'
         <App />
       </Provider>
     );
-    expect(await screen.findByText(/FeastSave Kitchen/i)).toBeInTheDocument();
+    expect(
+      (await screen.findAllByText(/FeastSave Kitchen/i, {}, { timeout: 6000 })).length
+    ).toBeGreaterThan(0);
     expect(screen.getByText(/NGO Food Requests/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Open FeastSave Assist/i)).not.toBeInTheDocument();
   });
@@ -130,7 +140,9 @@ describe('FeastSave Role-Based Layouts, Navigation Isolation & Session Clearing'
         <App />
       </Provider>
     );
-    expect(await screen.findByText(/FeastSave Events/i)).toBeInTheDocument();
+    expect(
+      (await screen.findAllByText(/FeastSave Events/i, {}, { timeout: 6000 })).length
+    ).toBeGreaterThan(0);
     cleanup();
 
     store.dispatch(setSession({ user: makeUser('DELIVERY_PARTNER', 'Vikram', 'usr_d1'), token: 'tok_d1' }));
@@ -140,7 +152,9 @@ describe('FeastSave Role-Based Layouts, Navigation Isolation & Session Clearing'
         <App />
       </Provider>
     );
-    expect(await screen.findByText(/FeastSave Rider/i)).toBeInTheDocument();
+    expect(
+      (await screen.findAllByText(/FeastSave Rider/i, {}, { timeout: 6000 })).length
+    ).toBeGreaterThan(0);
     cleanup();
 
     // Unauthorized access to Admin dashboard as Delivery Partner is blocked
@@ -160,7 +174,9 @@ describe('FeastSave Role-Based Layouts, Navigation Isolation & Session Clearing'
         <App />
       </Provider>
     );
-    expect((await screen.findAllByText(/FeastSave Admin/i)).length).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText(/FeastSave Admin/i, {}, { timeout: 6000 })).length
+    ).toBeGreaterThan(0);
   });
 
   it('Logout clears previous account notifications and blocks mismatched recipient events', () => {

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FiCheck, FiCheckCircle, FiImage, FiMessageCircle, FiSend, FiX } from 'react-icons/fi';
+import { Check, CheckCheck, Image as ImageIcon, MessageCircle, Send, X } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { useSocket } from '../hooks/useSocket';
 import { apiRequest } from '../services/api';
@@ -78,7 +78,11 @@ export const ChatDrawer: React.FC<Props> = ({ conversationId, isOpen, onClose, t
       );
     };
 
-    const onTypingStart = (payload: { conversationId: string; userId: string; userName: string }) => {
+    const onTypingStart = (payload: {
+      conversationId: string;
+      userId: string;
+      userName: string;
+    }) => {
       if (payload.conversationId === conversationId && payload.userId !== user?.id) {
         setTypingUser(payload.userName);
       }
@@ -162,11 +166,10 @@ export const ChatDrawer: React.FC<Props> = ({ conversationId, isOpen, onClose, t
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/35 backdrop-blur-[1px]">
-      <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#E5E7EB] bg-primary-dark px-4 py-3 text-white">
+      <div className="flex h-full w-full max-w-md flex-col bg-white shadow-elevated">
+        <div className="flex items-center justify-between border-b border-[#E8E8E8] bg-[#1C1C1C] px-4 py-3 text-white">
           <div className="flex items-center gap-2.5">
-            <FiMessageCircle className="h-5 w-5 text-emerald-300" />
+            <MessageCircle className="h-5 w-5 text-[#E23744]" />
             <div>
               <div className="text-sm font-bold">
                 {title ||
@@ -175,9 +178,9 @@ export const ChatDrawer: React.FC<Props> = ({ conversationId, isOpen, onClose, t
                     : conversation?.deliveryPartnerName) ||
                   'Order Chat'}
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-emerald-200">
+              <div className="flex items-center gap-1.5 text-[11px] text-white/75">
                 <span
-                  className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-400' : 'bg-amber-400'}`}
+                  className={`h-2 w-2 rounded-full ${connected ? 'bg-[#24963F]' : 'bg-[#F5A623]'}`}
                 />
                 {connected ? 'Live connected' : 'Reconnecting / REST sync'}
               </div>
@@ -189,14 +192,13 @@ export const ChatDrawer: React.FC<Props> = ({ conversationId, isOpen, onClose, t
             aria-label="Close chat"
             className="rounded-lg p-1.5 hover:bg-white/10"
           >
-            <FiX className="h-5 w-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Messages */}
-        <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto bg-canvas p-4">
+        <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto bg-[#F8F8F8] p-4">
           {messages.length === 0 ? (
-            <div className="py-10 text-center text-xs text-muted">
+            <div className="py-10 text-center text-xs text-[#696969]">
               Start a conversation regarding pickup or drop-off instructions.
             </div>
           ) : (
@@ -207,8 +209,8 @@ export const ChatDrawer: React.FC<Props> = ({ conversationId, isOpen, onClose, t
                   <div
                     className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-xs shadow-sm ${
                       mine
-                        ? 'rounded-br-sm bg-primary text-white'
-                        : 'rounded-bl-sm border border-[#E5E7EB] bg-white text-ink'
+                        ? 'rounded-br-sm bg-[#E23744] text-white'
+                        : 'rounded-bl-sm border border-[#E8E8E8] bg-white text-[#1C1C1C]'
                     }`}
                   >
                     {m.attachmentUrl && (
@@ -221,7 +223,7 @@ export const ChatDrawer: React.FC<Props> = ({ conversationId, isOpen, onClose, t
                     <div>{m.content}</div>
                     <div
                       className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
-                        mine ? 'text-emerald-100' : 'text-muted'
+                        mine ? 'text-white/80' : 'text-[#696969]'
                       }`}
                     >
                       <span>
@@ -232,9 +234,9 @@ export const ChatDrawer: React.FC<Props> = ({ conversationId, isOpen, onClose, t
                       </span>
                       {mine &&
                         (m.readAt ? (
-                          <FiCheckCircle className="h-3 w-3 text-emerald-200" title="Read" />
+                          <CheckCheck className="h-3 w-3 text-white" aria-label="Read" />
                         ) : (
-                          <FiCheck className="h-3 w-3" title="Delivered" />
+                          <Check className="h-3 w-3" aria-label="Delivered" />
                         ))}
                     </div>
                   </div>
@@ -243,36 +245,36 @@ export const ChatDrawer: React.FC<Props> = ({ conversationId, isOpen, onClose, t
             })
           )}
           {typingUser && (
-            <div className="text-[11px] italic text-muted">{typingUser} is typing...</div>
+            <div className="text-[11px] italic text-[#696969]">{typingUser} is typing...</div>
           )}
         </div>
 
-        {/* Quick Replies */}
-        <div className="flex gap-1.5 overflow-x-auto border-t border-[#E5E7EB] bg-white px-3 py-2">
+        <div className="flex gap-1.5 overflow-x-auto border-t border-[#E8E8E8] bg-white px-3 py-2">
           {quickReplies.map((qr) => (
             <button
               key={qr}
               type="button"
               onClick={() => sendMessage(qr, 'QUICK_REPLY')}
-              className="shrink-0 rounded-full border border-[#E5E7EB] bg-canvas px-3 py-1 text-[11px] font-medium text-ink hover:border-primary hover:text-primary"
+              className="shrink-0 rounded-full border border-[#E8E8E8] bg-[#F8F8F8] px-3 py-1 text-[11px] font-medium text-[#1C1C1C] hover:border-[#E23744] hover:text-[#E23744]"
             >
               {qr}
             </button>
           ))}
         </div>
 
-        {error && <div className="bg-red-50 px-3 py-1.5 text-[11px] text-red-700">{error}</div>}
+        {error && (
+          <div className="bg-[#FEF2F2] px-3 py-1.5 text-[11px] text-[#DC2626]">{error}</div>
+        )}
 
-        {/* Input */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             sendMessage(input, 'TEXT');
           }}
-          className="flex items-center gap-2 border-t border-[#E5E7EB] bg-white p-3"
+          className="flex items-center gap-2 border-t border-[#E8E8E8] bg-white p-3"
         >
-          <label className="cursor-pointer rounded-xl border border-[#E5E7EB] p-2 text-muted hover:border-primary hover:text-primary">
-            <FiImage className="h-4 w-4" />
+          <label className="cursor-pointer rounded-xl border border-[#E8E8E8] p-2 text-[#696969] hover:border-[#E23744] hover:text-[#E23744]">
+            <ImageIcon className="h-4 w-4" />
             <input type="file" accept="image/*" className="hidden" onChange={handleImagePick} />
           </label>
           <input
@@ -282,14 +284,14 @@ export const ChatDrawer: React.FC<Props> = ({ conversationId, isOpen, onClose, t
               socket?.emit('typing:start', { conversationId });
             }}
             placeholder="Message about delivery..."
-            className="flex-1 rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs focus:border-primary focus:outline-none"
+            className="flex-1 rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs focus:border-[#E23744] focus:outline-none"
           />
           <button
             type="submit"
             aria-label="Send message"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white hover:bg-primary-dark"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E23744] text-white hover:bg-[#CB202D]"
           >
-            <FiSend className="h-4 w-4" />
+            <Send className="h-4 w-4" />
           </button>
         </form>
       </div>

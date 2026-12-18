@@ -1,34 +1,30 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  FiClock,
-  FiHeart,
-  FiMapPin,
-  FiMinus,
-  FiPlus,
-  FiShield,
-  FiStar,
-  FiTruck,
-} from 'react-icons/fi';
-import { LuStore } from 'react-icons/lu';
+  Heart,
+  MapPin,
+  Minus,
+  Plus,
+  ShieldCheck,
+  Star,
+  Store,
+  Truck,
+} from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../services/api';
 import { addToCart, RootState, toggleFavoriteLocal, updateQuantity } from '../store/store';
 import { FoodListingView } from '../types/api';
+import { CountdownTimer } from './ui/CountdownTimer';
+import { DiscountBadge } from './ui/DiscountBadge';
+import { PriceDisplay } from './ui/PriceDisplay';
 
 interface Props {
   listing: FoodListingView;
   onAdded?: (title: string) => void;
 }
 
-function formatCountdown(deadlineIso: string): string {
-  const diffMs = new Date(deadlineIso).getTime() - Date.now();
-  if (diffMs <= 0) return 'Closed';
-  const totalMins = Math.floor(diffMs / 60000);
-  const hrs = Math.floor(totalMins / 60);
-  const mins = totalMins % 60;
-  return hrs > 0 ? `${hrs}h ${mins}m left` : `${mins}m left`;
-}
+const FALLBACK_FOOD_IMG =
+  'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80';
 
 export const FoodCard: React.FC<Props> = ({ listing, onAdded }) => {
   const dispatch = useDispatch();
@@ -36,18 +32,16 @@ export const FoodCard: React.FC<Props> = ({ listing, onAdded }) => {
   const cartItem = useSelector((s: RootState) =>
     s.cart.items.find((i) => i.itemId === listing.id)
   );
-  const [countdown, setCountdown] = useState(() => formatCountdown(listing.latestPickupTime));
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      setCountdown(formatCountdown(listing.latestPickupTime));
-    }, 30000);
-    return () => clearInterval(id);
-  }, [listing.latestPickupTime]);
+  const [imgSrc, setImgSrc] = useState(listing.imageUrl || FALLBACK_FOOD_IMG);
 
   const isFav = Boolean(
     user?.favorites?.includes(listing.id) || user?.favorites?.includes(listing.sellerId)
   );
+
+  const isVeg =
+    listing.dietaryType === 'VEG' ||
+    listing.dietaryType === 'VEGAN' ||
+    listing.dietaryType === 'JAIN';
 
   const orderType =
     listing.listingType === 'FESTIVAL_SURPLUS'
@@ -58,7 +52,6 @@ export const FoodCard: React.FC<Props> = ({ listing, onAdded }) => {
           ? 'GROCERY_SURPLUS'
           : 'SURPLUS';
 
-  const savings = Math.max(0, listing.originalPrice - listing.livePrice);
   const pickupUntilTime = new Date(listing.latestPickupTime).toLocaleTimeString([], {
     hour: 'numeric',
     minute: '2-digit',
@@ -77,7 +70,7 @@ export const FoodCard: React.FC<Props> = ({ listing, onAdded }) => {
         quantity: 1,
         maxQuantity: listing.availableQuantity,
         dietaryType: listing.dietaryType,
-        imageUrl: listing.imageUrl,
+        imageUrl: imgSrc,
       })
     );
     onAdded?.(listing.title);
@@ -92,28 +85,34 @@ export const FoodCard: React.FC<Props> = ({ listing, onAdded }) => {
   };
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-      <Link to={`/food/${listing.id}`} className="relative block aspect-[16/10] overflow-hidden bg-emerald-50">
+    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#E8E8E8] bg-white shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-elevated">
+      <Link
+        to={`/food/${listing.id}`}
+        className="relative block aspect-[16/10] overflow-hidden bg-[#F8F8F8]"
+      >
         <img
-          src={listing.imageUrl}
+          src={imgSrc}
           alt={listing.title}
           loading="lazy"
+          onError={() => setImgSrc(FALLBACK_FOOD_IMG)}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
 
         <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
-          <span className="rounded-lg bg-secondary px-2.5 py-1 text-xs font-bold text-white shadow-sm">
-            {listing.discountPercent}% OFF
-          </span>
+          <DiscountBadge discountPercent={listing.discountPercent} variant="red" size="md" />
           {listing.listingType === 'FESTIVAL_SURPLUS' && (
-            <span className="rounded-lg bg-primary-dark px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm">
-              Festival Special
-            </span>
+            <DiscountBadge
+              discountPercent={listing.discountPercent}
+              label="Festival Special"
+              variant="amber"
+            />
           )}
           {listing.listingType === 'SURPRISE_BOX' && (
-            <span className="rounded-lg bg-emerald-900/90 px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm">
-              Surprise Box
-            </span>
+            <DiscountBadge
+              discountPercent={listing.discountPercent}
+              label="Surprise Box"
+              variant="dark"
+            />
           )}
         </div>
 
@@ -122,100 +121,101 @@ export const FoodCard: React.FC<Props> = ({ listing, onAdded }) => {
           onClick={handleFavorite}
           aria-label="Toggle favorite"
           className={`absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 shadow-sm transition hover:scale-105 ${
-            isFav ? 'text-red-500' : 'text-muted hover:text-red-500'
+            isFav ? 'text-[#E23744]' : 'text-[#696969] hover:text-[#E23744]'
           }`}
         >
-          <FiHeart className={`h-4 w-4 ${isFav ? 'fill-current' : ''}`} />
+          <Heart className={`h-4 w-4 ${isFav ? 'fill-current' : ''}`} />
         </button>
 
-        <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between">
-          <span className="inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
-            <FiClock className="h-3 w-3 text-amber-300" />
-            {countdown}
-          </span>
+        <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2">
+          <CountdownTimer deadlineIso={listing.latestPickupTime} compact />
           <span
-            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold ${
-              listing.dietaryType === 'VEG' || listing.dietaryType === 'VEGAN' || listing.dietaryType === 'JAIN'
-                ? 'bg-emerald-100 text-emerald-900'
-                : 'bg-orange-100 text-orange-900'
+            className={`inline-flex items-center gap-1 rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-bold shadow-sm ${
+              isVeg ? 'text-[#24963F]' : 'text-[#DC2626]'
             }`}
           >
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                listing.dietaryType === 'NON_VEG' ? 'bg-red-600' : 'bg-emerald-600'
+              className={`inline-flex h-3 w-3 items-center justify-center rounded-sm border ${
+                isVeg ? 'border-[#24963F]' : 'border-[#DC2626]'
               }`}
-            />
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${isVeg ? 'bg-[#24963F]' : 'bg-[#DC2626]'}`}
+              />
+            </span>
             {listing.dietaryType}
           </span>
         </div>
       </Link>
 
       <div className="flex flex-1 flex-col p-4">
-        <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted">
+        <div className="mb-1 flex items-center justify-between gap-2 text-xs">
           <Link
-            to={listing.sellerType === 'RESTAURANT' ? `/restaurants/${listing.sellerId}` : `/food/${listing.id}`}
-            className="truncate font-semibold text-primary-dark hover:underline"
+            to={
+              listing.sellerType === 'RESTAURANT'
+                ? `/restaurants/${listing.sellerId}`
+                : `/food/${listing.id}`
+            }
+            className="truncate font-semibold text-[#696969] transition hover:text-[#E23744]"
           >
             {listing.sellerName}
           </Link>
-          <span className="inline-flex shrink-0 items-center gap-1 font-medium text-ink">
-            <FiStar className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#24963F] px-1.5 py-0.5 text-[11px] font-bold text-white">
             4.7
+            <Star className="h-2.5 w-2.5 fill-current" />
           </span>
         </div>
 
         <Link
           to={`/food/${listing.id}`}
-          className="mb-1.5 line-clamp-2 font-display text-[15px] font-bold leading-snug text-ink hover:text-primary"
+          className="mb-1.5 line-clamp-2 font-display text-[15px] font-bold leading-snug text-[#1C1C1C] transition hover:text-[#E23744]"
         >
           {listing.title}
         </Link>
 
-        <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+        <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#696969]">
           <span className="inline-flex items-center gap-1">
-            <FiMapPin className="h-3.5 w-3.5 text-primary" />
+            <MapPin className="h-3.5 w-3.5 text-[#E23744]" />
             {listing.distanceKm} km
           </span>
           {listing.feasibility.deliveryEligible ? (
-            <span className="inline-flex items-center gap-1 text-emerald-800">
-              <FiTruck className="h-3.5 w-3.5" /> ~{listing.feasibility.estimatedDeliveryMinutes}m delivery
+            <span className="inline-flex items-center gap-1 text-[#24963F] font-medium">
+              <Truck className="h-3.5 w-3.5" /> ~{listing.feasibility.estimatedDeliveryMinutes}m
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 text-secondary">
-              <LuStore className="h-3.5 w-3.5" /> Takeaway only
+            <span className="inline-flex items-center gap-1 text-[#F5A623] font-medium">
+              <Store className="h-3.5 w-3.5" /> Takeaway only
             </span>
           )}
         </div>
 
         <div className="mb-3 flex flex-wrap gap-1.5 text-[11px]">
-          <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800">
+          <span
+            className={`rounded-md px-2 py-0.5 font-semibold ${
+              listing.availableQuantity <= 5
+                ? 'bg-[#FFF0F1] text-[#E23744]'
+                : 'bg-[#EAF7EE] text-[#24963F]'
+            }`}
+          >
             {listing.availableQuantity <= 5
               ? `Only ${listing.availableQuantity} meals left`
               : `${listing.availableQuantity} meals left`}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-slate-700">
-            <FiShield className="h-3 w-3 text-primary" />
-            Pickup until {pickupUntilTime}
+          <span className="inline-flex items-center gap-1 rounded-md bg-[#F8F8F8] px-2 py-0.5 text-[#696969]">
+            <ShieldCheck className="h-3 w-3 text-[#24963F]" />
+            Until {pickupUntilTime}
           </span>
         </div>
 
-        <div className="mt-auto flex items-end justify-between border-t border-[#E5E7EB] pt-3">
-          <div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-display text-lg font-extrabold text-ink">
-                ₹{listing.livePrice}
-              </span>
-              <span className="text-xs text-muted line-through">₹{listing.originalPrice}</span>
-            </div>
-            {savings > 0 && (
-              <div className="text-[11px] font-semibold text-primary">
-                Save ₹{savings} on this meal
-              </div>
-            )}
-          </div>
+        <div className="mt-auto flex items-end justify-between border-t border-[#F0F0F0] pt-3">
+          <PriceDisplay
+            currentPrice={listing.livePrice}
+            originalPrice={listing.originalPrice}
+            size="md"
+          />
 
           {cartItem ? (
-            <div className="flex items-center gap-1.5 rounded-xl border border-primary bg-primary-light px-1.5 py-1">
+            <div className="flex items-center gap-1.5 rounded-xl border border-[#E23744] bg-[#FFF0F1] px-1.5 py-1">
               <button
                 type="button"
                 aria-label="Decrease quantity"
@@ -224,11 +224,11 @@ export const FoodCard: React.FC<Props> = ({ listing, onAdded }) => {
                     updateQuantity({ itemId: listing.id, quantity: cartItem.quantity - 1 })
                   )
                 }
-                className="rounded-lg p-1 text-primary-dark hover:bg-white"
+                className="rounded-lg p-1 text-[#E23744] transition hover:bg-white"
               >
-                <FiMinus className="h-3.5 w-3.5" />
+                <Minus className="h-3.5 w-3.5" />
               </button>
-              <span className="min-w-[18px] text-center text-xs font-bold text-primary-dark">
+              <span className="min-w-[18px] text-center text-xs font-bold text-[#E23744]">
                 {cartItem.quantity}
               </span>
               <button
@@ -240,9 +240,9 @@ export const FoodCard: React.FC<Props> = ({ listing, onAdded }) => {
                     updateQuantity({ itemId: listing.id, quantity: cartItem.quantity + 1 })
                   )
                 }
-                className="rounded-lg p-1 text-primary-dark hover:bg-white disabled:opacity-40"
+                className="rounded-lg p-1 text-[#E23744] transition hover:bg-white disabled:opacity-40"
               >
-                <FiPlus className="h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
           ) : (
@@ -250,7 +250,7 @@ export const FoodCard: React.FC<Props> = ({ listing, onAdded }) => {
               type="button"
               onClick={handleAdd}
               disabled={listing.availableQuantity <= 0}
-              className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-xl border border-[#E23744] bg-[#FFF0F1] px-4 py-2 text-xs font-bold text-[#E23744] transition hover:bg-[#E23744] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               Add +
             </button>

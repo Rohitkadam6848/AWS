@@ -61,4 +61,25 @@ export class DynamoDbAdapter {
       },
     };
   }
+
+  /**
+   * Geohash spatial GSI projection contract for DynamoDB geospatial queries (GSI_GEO).
+   * Orders coordinates as GeoJSON [longitude, latitude] and partitions by geohash prefix.
+   */
+  buildGeohashIndexAttributes(
+    entityType: 'RESTAURANT' | 'LISTING' | 'FESTIVAL' | 'NGO' | 'FOOD_REQUEST',
+    entityId: string,
+    geohash: string,
+    lat: number,
+    lng: number
+  ) {
+    return {
+      GSI_GEO_PK: `GEO#${entityType}#${geohash.slice(0, 4)}`,
+      GSI_GEO_SK: `${geohash}#${entityId}`,
+      geoPoint: {
+        type: 'Point' as const,
+        coordinates: [lng, lat] as [number, number],
+      },
+    };
+  }
 }

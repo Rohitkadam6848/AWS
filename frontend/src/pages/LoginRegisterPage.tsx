@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { FiShield } from 'react-icons/fi';
+import { ShieldCheck } from 'lucide-react';
 import { useDispatch } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getHomeRouteForRole } from '../components/ProtectedRoute';
 import { getSharedSocket } from '../hooks/useSocket';
 import { apiRequest } from '../services/api';
@@ -21,7 +21,10 @@ const DEMO_ACCOUNTS: { label: string; email: string; role: UserRole }[] = [
 export const LoginRegisterPage: React.FC = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [searchParams] = useSearchParams();
+  const [mode, setMode] = useState<'login' | 'register'>(
+    searchParams.get('mode') === 'register' ? 'register' : 'login'
+  );
   const [email, setEmail] = useState('aarav@feastsave.in');
   const [password, setPassword] = useState('FeastSave@2026');
   const [name, setName] = useState('');
@@ -75,14 +78,14 @@ export const LoginRegisterPage: React.FC = () => {
     <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 md:grid-cols-2">
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-3xl border border-[#E5E7EB] bg-white p-6 shadow-sm"
+        className="space-y-4 rounded-3xl border border-[#E8E8E8] bg-white p-6 shadow-card"
       >
-        <div className="flex gap-2">
+        <div className="flex gap-2 rounded-xl bg-[#F8F8F8] p-1">
           <button
             type="button"
             onClick={() => setMode('login')}
-            className={`flex-1 rounded-xl py-2 text-sm font-bold ${
-              mode === 'login' ? 'bg-primary text-white' : 'bg-canvas text-ink'
+            className={`flex-1 rounded-lg py-2 text-sm font-bold transition ${
+              mode === 'login' ? 'bg-[#E23744] text-white shadow-sm' : 'text-[#696969]'
             }`}
           >
             Sign In
@@ -90,15 +93,19 @@ export const LoginRegisterPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setMode('register')}
-            className={`flex-1 rounded-xl py-2 text-sm font-bold ${
-              mode === 'register' ? 'bg-primary text-white' : 'bg-canvas text-ink'
+            className={`flex-1 rounded-lg py-2 text-sm font-bold transition ${
+              mode === 'register' ? 'bg-[#E23744] text-white shadow-sm' : 'text-[#696969]'
             }`}
           >
             Register
           </button>
         </div>
 
-        {error && <div className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{error}</div>}
+        {error && (
+          <div className="rounded-xl bg-[#FEF2F2] p-3 text-xs font-medium text-[#DC2626]">
+            {error}
+          </div>
+        )}
 
         {mode === 'register' && (
           <>
@@ -107,19 +114,19 @@ export const LoginRegisterPage: React.FC = () => {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Full Name"
-              className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm"
+              className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2.5 text-sm focus:border-[#E23744] focus:outline-none"
             />
             <input
               required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="Phone Number"
-              className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm"
+              className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2.5 text-sm focus:border-[#E23744] focus:outline-none"
             />
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as UserRole)}
-              className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm"
+              className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2.5 text-sm focus:border-[#E23744] focus:outline-none"
             >
               <option value="CUSTOMER">Customer</option>
               <option value="RESTAURANT_PARTNER">Restaurant Partner (Requires Admin Approval)</option>
@@ -132,7 +139,7 @@ export const LoginRegisterPage: React.FC = () => {
                 value={orgName}
                 onChange={(e) => setOrgName(e.target.value)}
                 placeholder="Restaurant / NGO Organization Name"
-                className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm"
+                className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2.5 text-sm focus:border-[#E23744] focus:outline-none"
               />
             )}
           </>
@@ -144,7 +151,7 @@ export const LoginRegisterPage: React.FC = () => {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Email address"
-          className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm"
+          className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2.5 text-sm focus:border-[#E23744] focus:outline-none"
         />
         <input
           type="password"
@@ -152,25 +159,27 @@ export const LoginRegisterPage: React.FC = () => {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Password"
-          className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm"
+          className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2.5 text-sm focus:border-[#E23744] focus:outline-none"
         />
 
         <button
           type="submit"
-          className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-white hover:bg-primary-dark"
+          className="w-full rounded-xl bg-[#E23744] py-3 text-sm font-bold text-white transition hover:bg-[#CB202D]"
         >
           {mode === 'login' ? 'Sign In to FeastSave' : 'Create Account'}
         </button>
       </form>
 
-      <div className="space-y-4 rounded-3xl border border-[#E5E7EB] bg-white p-6 shadow-sm">
-        <div className="flex items-center gap-2 text-primary-dark">
-          <FiShield className="h-5 w-5" />
-          <h2 className="font-display text-lg font-bold">Demo Accounts (Password: FeastSave@2026)</h2>
+      <div className="space-y-4 rounded-3xl border border-[#E8E8E8] bg-white p-6 shadow-card">
+        <div className="flex items-center gap-2 text-[#1C1C1C]">
+          <ShieldCheck className="h-5 w-5 text-[#24963F]" />
+          <h2 className="font-display text-lg font-bold">
+            Demo Accounts (Password: FeastSave@2026)
+          </h2>
         </div>
-        <p className="text-xs text-muted">
-          Signing in automatically switches layouts, clears previous session notifications, and
-          routes to the appropriate workspace:
+        <p className="text-xs text-[#696969]">
+          Signing in automatically switches role layouts, clears previous session notifications, and
+          routes to the authorized workspace:
         </p>
         <div className="grid gap-2">
           {DEMO_ACCOUNTS.map((acc) => (
@@ -178,14 +187,14 @@ export const LoginRegisterPage: React.FC = () => {
               key={acc.email}
               type="button"
               onClick={() => quickDemoLogin(acc.email)}
-              className="flex items-center justify-between rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-left text-xs hover:border-primary hover:bg-emerald-50/60"
+              className="flex items-center justify-between rounded-xl border border-[#E8E8E8] px-4 py-2.5 text-left text-xs transition hover:border-[#E23744]/50 hover:bg-[#FFF0F1]/40"
             >
               <div>
-                <div className="font-bold text-ink">{acc.label}</div>
-                <div className="text-muted">{acc.email}</div>
+                <div className="font-bold text-[#1C1C1C]">{acc.label}</div>
+                <div className="text-[#696969]">{acc.email}</div>
               </div>
-              <span className="rounded-lg bg-primary-light px-2.5 py-1 font-bold text-primary-dark">
-                Sign In →
+              <span className="rounded-lg bg-[#FFF0F1] px-2.5 py-1 font-bold text-[#E23744]">
+                Sign In &rarr;
               </span>
             </button>
           ))}

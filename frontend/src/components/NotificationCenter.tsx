@@ -1,12 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  FiBell,
-  FiCheck,
-  FiCheckCircle,
-  FiSliders,
-  FiTrash2,
-  FiX,
-} from 'react-icons/fi';
+import { Bell, Check, CheckCheck, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useSocket } from '../hooks/useSocket';
@@ -162,22 +155,22 @@ export const NotificationCenter: React.FC = () => {
         type="button"
         aria-label="Notifications"
         onClick={() => setOpen((v) => !v)}
-        className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-ink/80 transition hover:border-primary hover:text-primary"
+        className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#E8E8E8] bg-white text-[#1C1C1C] transition hover:border-[#E23744]/50 hover:text-[#E23744]"
       >
-        <FiBell className="h-4 w-4" />
+        <Bell className="h-4 w-4" />
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-secondary px-1 text-[10px] font-bold text-white">
+          <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E23744] px-1 text-[10px] font-bold text-white">
             {unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-xl sm:w-96">
-          <div className="flex items-center justify-between border-b border-[#E5E7EB] bg-canvas px-4 py-3">
+        <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-[#E8E8E8] bg-white shadow-elevated sm:w-96">
+          <div className="flex items-center justify-between border-b border-[#E8E8E8] bg-[#F8F8F8] px-4 py-3">
             <div>
-              <div className="text-xs font-extrabold text-ink">Notifications</div>
-              <div className="text-[10px] text-muted">
+              <div className="text-xs font-bold text-[#1C1C1C]">Notifications</div>
+              <div className="text-[11px] text-[#696969]">
                 Personalized for {user.name.split(' ')[0]} ({unreadCount} unread)
               </div>
             </div>
@@ -186,33 +179,33 @@ export const NotificationCenter: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleMarkAllRead}
-                  className="inline-flex items-center gap-1 rounded-lg bg-primary-light px-2 py-1 text-[10px] font-bold text-primary-dark hover:bg-emerald-200"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#FFF0F1] px-2 py-1 text-[10px] font-bold text-[#E23744] hover:bg-[#E23744] hover:text-white"
                 >
-                  <FiCheckCircle className="h-3 w-3" /> Read All
+                  <CheckCheck className="h-3 w-3" /> Read All
                 </button>
               )}
               <button
                 type="button"
                 aria-label="Notification preferences"
                 onClick={openPrefs}
-                className="rounded-lg p-1.5 text-muted hover:bg-white hover:text-primary"
+                className="rounded-lg p-1.5 text-[#696969] hover:bg-white hover:text-[#E23744]"
               >
-                <FiSliders className="h-3.5 w-3.5" />
+                <SlidersHorizontal className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
                 aria-label="Close notifications"
                 onClick={() => setOpen(false)}
-                className="rounded-lg p-1.5 text-muted hover:bg-white"
+                className="rounded-lg p-1.5 text-[#696969] hover:bg-white"
               >
-                <FiX className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
 
           {showPrefs && prefs ? (
-            <div className="space-y-2 border-b border-[#E5E7EB] bg-emerald-50/40 p-3 text-xs">
-              <div className="font-bold text-ink">Notification Preferences</div>
+            <div className="space-y-2 border-b border-[#E8E8E8] bg-[#FFF0F1]/40 p-3 text-xs">
+              <div className="font-bold text-[#1C1C1C]">Notification Preferences</div>
               {(
                 [
                   ['inApp', 'In-App Alerts'],
@@ -223,33 +216,33 @@ export const NotificationCenter: React.FC = () => {
                 ] as const
               ).map(([k, label]) => (
                 <label key={k} className="flex cursor-pointer items-center justify-between">
-                  <span>{label}</span>
+                  <span className="text-[#1C1C1C]">{label}</span>
                   <input
                     type="checkbox"
                     checked={Boolean(prefs[k])}
                     onChange={() => togglePref(k)}
-                    className="accent-primary"
+                    className="accent-[#E23744]"
                   />
                 </label>
               ))}
-              <div className="text-[10px] font-medium text-primary-dark">
-                Food safety & recall alerts are mandatory and always delivered.
+              <div className="text-[10px] font-medium text-[#24963F]">
+                Food safety &amp; recall alerts are mandatory and always delivered.
               </div>
             </div>
           ) : null}
 
-          <div className="flex items-center justify-between border-b border-[#E5E7EB] px-3 py-2">
+          <div className="flex items-center justify-between border-b border-[#E8E8E8] px-3 py-2">
             <div className="flex gap-1">
               {(['ALL', 'UNREAD'] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => setTab(t)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
-                    tab === t ? 'bg-primary text-white' : 'text-muted hover:bg-canvas'
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                    tab === t ? 'bg-[#E23744] text-white' : 'text-[#696969] hover:bg-[#F8F8F8]'
                   }`}
                 >
-                  {t === 'ALL' ? 'All' : `Unread (${unreadCount})`}
+                  {t}
                 </button>
               ))}
             </div>
@@ -257,7 +250,7 @@ export const NotificationCenter: React.FC = () => {
               aria-label="Filter notification category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="rounded-lg border border-[#E5E7EB] bg-white px-2 py-1 text-[10px] font-semibold"
+              className="rounded-lg border border-[#E8E8E8] bg-white px-2 py-1 text-[11px] font-semibold text-[#1C1C1C]"
             >
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>
@@ -267,63 +260,81 @@ export const NotificationCenter: React.FC = () => {
             </select>
           </div>
 
-          <div className="max-h-80 space-y-1.5 overflow-y-auto p-2.5">
+          <div className="max-h-80 divide-y divide-[#F0F0F0] overflow-y-auto">
             {loading && items.length === 0 ? (
-              <div className="space-y-2 p-2">
-                {[1, 2, 3].map((k) => (
-                  <div key={k} className="h-14 animate-pulse rounded-xl bg-slate-100" />
-                ))}
+              <div className="space-y-2 p-4">
+                <div className="h-12 animate-pulse rounded-xl bg-[#F8F8F8]" />
+                <div className="h-12 animate-pulse rounded-xl bg-[#F8F8F8]" />
               </div>
             ) : visibleItems.length === 0 ? (
-              <div className="py-8 text-center text-xs text-muted">
-                No {tab === 'UNREAD' ? 'unread ' : ''}notifications right now.
+              <div className="px-4 py-8 text-center text-xs text-[#696969]">
+                No notifications match this filter.
               </div>
             ) : (
               visibleItems.map((n) => {
                 const isRead = n.isRead ?? n.read;
-                const isCritical = n.priority === 'CRITICAL' || n.type.includes('RECALL');
                 return (
                   <div
                     key={n.id}
                     onClick={() => handleMarkRead(n)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && handleMarkRead(n)}
-                    className={`group flex cursor-pointer items-start justify-between gap-2 rounded-xl border p-2.5 text-left text-xs transition ${
-                      isCritical
-                        ? 'border-red-200 bg-red-50/80'
-                        : isRead
-                          ? 'border-transparent bg-white text-muted hover:bg-canvas'
-                          : 'border-emerald-200 bg-emerald-50/70 text-ink'
+                    className={`group flex cursor-pointer items-start gap-2.5 px-4 py-3 text-left transition hover:bg-[#F8F8F8] ${
+                      !isRead ? 'bg-[#FFF0F1]/40' : 'bg-white'
                     }`}
                   >
+                    <div
+                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                        n.priority === 'CRITICAL'
+                          ? 'bg-[#DC2626]'
+                          : !isRead
+                            ? 'bg-[#E23744]'
+                            : 'bg-[#E8E8E8]'
+                      }`}
+                    />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        {isCritical && (
-                          <span className="rounded bg-red-600 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                            CRITICAL
-                          </span>
-                        )}
-                        <span className="truncate font-bold text-ink">{n.title}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-xs font-bold text-[#1C1C1C]">
+                          {n.title}
+                        </span>
+                        <span className="shrink-0 text-[10px] text-[#696969]">
+                          {new Date(n.createdAt).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
                       </div>
-                      <p className="mt-0.5 line-clamp-2 text-[11px]">{n.message}</p>
-                      <div className="mt-1 text-[10px] text-muted">
-                        {new Date(n.createdAt).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
+                      <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-[#696969]">
+                        {n.message}
+                      </p>
+                      <div className="mt-1 flex items-center gap-2 text-[10px]">
+                        <span className="rounded bg-[#F8F8F8] px-1.5 py-0.5 font-semibold text-[#696969]">
+                          {n.type}
+                        </span>
+                        {n.actionUrl && (
+                          <span className="font-semibold text-[#E23744]">Open &rarr;</span>
+                        )}
                       </div>
                     </div>
-
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      {!isRead && <FiCheck className="h-3.5 w-3.5 text-primary" />}
+                    <div className="flex shrink-0 items-center gap-1 opacity-80 group-hover:opacity-100">
+                      {!isRead && (
+                        <button
+                          type="button"
+                          aria-label="Mark as read"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleMarkRead(n);
+                          }}
+                          className="rounded p-1 text-[#24963F] hover:bg-white"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         aria-label="Delete notification"
                         onClick={(e) => handleDelete(e, n.id)}
-                        className="rounded p-1 text-muted opacity-70 hover:bg-red-50 hover:text-red-600 group-hover:opacity-100"
+                        className="rounded p-1 text-[#696969] hover:bg-white hover:text-[#DC2626]"
                       >
-                        <FiTrash2 className="h-3 w-3" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
@@ -336,3 +347,5 @@ export const NotificationCenter: React.FC = () => {
     </div>
   );
 };
+
+export const NotificationDropdown = NotificationCenter;

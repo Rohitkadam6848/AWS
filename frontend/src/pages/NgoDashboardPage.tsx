@@ -1,18 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  FiCalendar,
-  FiCheckCircle,
-  FiClock,
-  FiGift,
-  FiNavigation,
-  FiPlusCircle,
-  FiShield,
-  FiXCircle,
-} from 'react-icons/fi';
-import { LuHeartHandshake, LuLeaf } from 'react-icons/lu';
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Gift,
+  HandHeart,
+  Leaf,
+  Navigation,
+  PlusCircle,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { StatCard } from '../components/ui';
 import { apiRequest } from '../services/api';
 import { RootState } from '../store/store';
 import {
@@ -31,10 +33,17 @@ export const NgoDashboardPage: React.FC = () => {
 
   const [requests, setRequests] = useState<FoodRequest[]>([]);
   const [offers, setOffers] = useState<DonationOffer[]>([]);
-  const [eligible, setEligible] = useState<(FoodListingView & { isPastDonationCutoff: boolean })[]>([]);
+  const [eligible, setEligible] = useState<
+    (FoodListingView & { isPastDonationCutoff: boolean })[]
+  >([]);
   const [claims, setClaims] = useState<DonationClaim[]>([]);
   const [analytics, setAnalytics] = useState<{
-    ngo?: { organizationName: string; registrationNumber: string; beneficiaryCount: number; storageCapacityMeals: number };
+    ngo?: {
+      organizationName: string;
+      registrationNumber: string;
+      beneficiaryCount: number;
+      storageCapacityMeals: number;
+    };
     measured: Record<string, number>;
     estimated: Record<string, number>;
   } | null>(null);
@@ -44,7 +53,6 @@ export const NgoDashboardPage: React.FC = () => {
   const [msg, setMsg] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
 
-  // New Request Form
   const [reqTitle, setReqTitle] = useState('Christmas Community Dinner — 100 Vegetarian Meals');
   const [reqDesc, setReqDesc] = useState(
     'Nutritious vegetarian meals required for evening community shelter distribution in Pune.'
@@ -83,10 +91,10 @@ export const NgoDashboardPage: React.FC = () => {
       apiRequest<NonNullable<typeof analytics>>('/ngo/analytics', { token }),
     ])
       .then(([r, o, d, c, a]) => {
-        setRequests(r.foodRequests);
-        setOffers(o.offers);
-        setEligible(d.donations);
-        setClaims(c.claims);
+        setRequests(r.foodRequests ?? []);
+        setOffers(o.offers ?? []);
+        setEligible(d.donations ?? []);
+        setClaims(c.claims ?? []);
         setAnalytics(a);
       })
       .catch((e) => setErrMsg(e instanceof Error ? e.message : 'Unable to load NGO data'));
@@ -195,70 +203,69 @@ export const NgoDashboardPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-extrabold text-ink md:text-3xl">
+        <h2 className="font-display text-2xl font-bold text-[#1C1C1C] md:text-3xl">
           {analytics?.ngo?.organizationName || 'NGO Food Rescue Hub'}
-        </h1>
-        <p className="text-xs text-muted">
-          Demand-driven NGO food requests, incoming restaurant offers, QR pickups & community impact
+        </h2>
+        <p className="text-xs text-[#696969]">
+          Demand-driven NGO food requests, incoming restaurant offers, QR pickups &amp; community
+          impact
         </p>
       </div>
 
       {msg && (
-        <div className="rounded-xl bg-primary-light px-4 py-3 text-xs font-semibold text-primary-dark">
+        <div className="rounded-xl border border-[#24963F]/25 bg-[#EAF7EE] px-4 py-3 text-xs font-semibold text-[#24963F]">
           {msg}
         </div>
       )}
       {errMsg && (
-        <div className="rounded-xl bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
+        <div className="rounded-xl border border-[#DC2626]/25 bg-[#FEF2F2] px-4 py-3 text-xs font-semibold text-[#DC2626]">
           {errMsg}
         </div>
       )}
 
-      {/* Analytics Summary */}
       {analytics && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
-            <div className="text-[10px] font-bold uppercase text-muted">Meals Requested</div>
-            <div className="mt-1 font-display text-2xl font-extrabold text-ink">
-              {analytics.measured.totalMealsRequested}
-            </div>
-          </div>
-          <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
-            <div className="text-[10px] font-bold uppercase text-muted">Meals Committed</div>
-            <div className="mt-1 font-display text-2xl font-extrabold text-secondary">
-              {analytics.measured.mealsCommitted}
-            </div>
-          </div>
-          <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
-            <div className="text-[10px] font-bold uppercase text-muted">Meals Received</div>
-            <div className="mt-1 font-display text-2xl font-extrabold text-primary-dark">
-              {analytics.measured.mealsReceived}
-            </div>
-          </div>
-          <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
-            <div className="text-[10px] font-bold uppercase text-muted">Est. Waste Avoided</div>
-            <div className="mt-1 font-display text-2xl font-extrabold text-emerald-700">
-              {analytics.estimated.foodWastePreventedKg} kg
-            </div>
-          </div>
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <StatCard
+            title="Meals Requested"
+            value={analytics.measured.totalMealsRequested}
+            icon={<PlusCircle className="h-5 w-5" />}
+            accent="red"
+          />
+          <StatCard
+            title="Meals Committed"
+            value={analytics.measured.mealsCommitted}
+            icon={<Gift className="h-5 w-5" />}
+            accent="amber"
+          />
+          <StatCard
+            title="Meals Received"
+            value={analytics.measured.mealsReceived}
+            icon={<CheckCircle2 className="h-5 w-5" />}
+            accent="green"
+          />
+          <StatCard
+            title="Est. Waste Avoided"
+            value={`${analytics.estimated.foodWastePreventedKg} kg`}
+            icon={<Leaf className="h-5 w-5" />}
+            accent="green"
+          />
         </div>
       )}
 
-      {/* Create Food Request */}
       {activeSection === 'create' && (
         <form
           onSubmit={handleCreateRequest}
-          className="space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm"
+          className="space-y-4 rounded-2xl border border-[#E8E8E8] bg-white p-6 shadow-card"
         >
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-            <FiPlusCircle className="h-5 w-5 text-primary" /> Create NGO Food Request
-          </h2>
+          <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
+            <PlusCircle className="h-5 w-5 text-[#E23744]" /> Create NGO Food Request
+          </h3>
           <input
             required
             value={reqTitle}
             onChange={(e) => setReqTitle(e.target.value)}
             placeholder="Request Title"
-            className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2 text-sm focus:border-[#E23744] focus:outline-none"
           />
           <textarea
             required
@@ -266,35 +273,35 @@ export const NgoDashboardPage: React.FC = () => {
             value={reqDesc}
             onChange={(e) => setReqDesc(e.target.value)}
             placeholder="Additional instructions, serving timing, allergen restrictions..."
-            className="w-full rounded-xl border border-[#E5E7EB] p-3 text-xs"
+            className="w-full rounded-xl border border-[#E8E8E8] p-3 text-xs focus:border-[#E23744] focus:outline-none"
           />
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="text-[11px] font-bold">Meals Required</label>
+              <label className="text-[11px] font-bold text-[#696969]">Meals Required</label>
               <input
                 type="number"
                 min={1}
                 value={reqQty}
                 onChange={(e) => setReqQty(Number(e.target.value))}
-                className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs"
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold">Beneficiary Count</label>
+              <label className="text-[11px] font-bold text-[#696969]">Beneficiary Count</label>
               <input
                 type="number"
                 min={1}
                 value={beneficiaries}
                 onChange={(e) => setBeneficiaries(Number(e.target.value))}
-                className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs"
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold">Dietary Preference</label>
+              <label className="text-[11px] font-bold text-[#696969]">Dietary Preference</label>
               <select
                 value={dietPref}
                 onChange={(e) => setDietPref(e.target.value as DietaryType | 'ANY')}
-                className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs"
               >
                 <option value="VEG">Vegetarian</option>
                 <option value="VEGAN">Vegan</option>
@@ -306,11 +313,11 @@ export const NgoDashboardPage: React.FC = () => {
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="text-[11px] font-bold">Urgency</label>
+              <label className="text-[11px] font-bold text-[#696969]">Urgency</label>
               <select
                 value={urgency}
                 onChange={(e) => setUrgency(e.target.value as typeof urgency)}
-                className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs"
               >
                 <option value="CRITICAL">Critical</option>
                 <option value="HIGH">High</option>
@@ -319,11 +326,11 @@ export const NgoDashboardPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="text-[11px] font-bold">Preferred Fulfillment</label>
+              <label className="text-[11px] font-bold text-[#696969]">Preferred Fulfillment</label>
               <select
                 value={fulfillPref}
                 onChange={(e) => setFulfillPref(e.target.value as DonationFulfillmentMethod)}
-                className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs"
               >
                 <option value="NGO_SELF_PICKUP">NGO Self Pickup</option>
                 <option value="RESTAURANT_DELIVERY">Restaurant Delivery</option>
@@ -331,11 +338,11 @@ export const NgoDashboardPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="text-[11px] font-bold">Pune Area</label>
+              <label className="text-[11px] font-bold text-[#696969]">Pune Area</label>
               <input
                 value={area}
                 onChange={(e) => setArea(e.target.value)}
-                className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs"
               />
             </div>
           </div>
@@ -345,58 +352,64 @@ export const NgoDashboardPage: React.FC = () => {
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             placeholder="Collection / Drop-off Address"
-            className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs"
+            className="w-full rounded-xl border border-[#E8E8E8] px-3 py-2 text-xs"
           />
 
           <button
             type="submit"
-            className="rounded-xl bg-primary px-6 py-2.5 text-xs font-bold text-white hover:bg-primary-dark"
+            className="rounded-xl bg-[#E23744] px-6 py-2.5 text-xs font-bold text-white transition hover:bg-[#CB202D]"
           >
             Publish NGO Food Request
           </button>
         </form>
       )}
 
-      {/* My Food Requests */}
       {(activeSection === 'overview' || activeSection === 'requests') && (
-        <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
+        <div className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-              <LuLeaf className="h-5 w-5 text-primary" /> My Food Requests ({requests.length})
-            </h2>
+            <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
+              <Leaf className="h-5 w-5 text-[#24963F]" /> My Food Requests ({requests.length})
+            </h3>
             <Link
               to="/dashboard/ngo/requests/new"
-              className="rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-white"
+              className="rounded-xl bg-[#E23744] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#CB202D]"
             >
               + New Request
             </Link>
           </div>
           {requests.length === 0 ? (
-            <p className="text-xs text-muted">
-              No active food requests yet. Click "+ New Request" to request meals from nearby verified kitchens.
+            <p className="text-xs text-[#696969]">
+              No active food requests yet. Click &ldquo;+ New Request&rdquo; to request meals from
+              nearby verified kitchens.
             </p>
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {requests.map((r) => {
                 const commitPct = Math.min(
                   100,
-                  Math.round((r.committedMealQuantity / Math.max(1, r.requestedMealQuantity)) * 100)
+                  Math.round(
+                    (r.committedMealQuantity / Math.max(1, r.requestedMealQuantity)) * 100
+                  )
                 );
                 return (
-                  <div key={r.id} className="space-y-2 rounded-xl border border-[#E5E7EB] p-4 text-xs">
+                  <div
+                    key={r.id}
+                    className="space-y-2 rounded-xl border border-[#E8E8E8] p-4 text-xs"
+                  >
                     <div className="flex justify-between font-bold">
                       <span>{r.title}</span>
-                      <span className="rounded bg-primary-light px-2 py-0.5 text-[10px] text-primary-dark">
+                      <span className="rounded bg-[#EAF7EE] px-2 py-0.5 text-[10px] text-[#24963F]">
                         {r.status}
                       </span>
                     </div>
-                    <div className="text-muted">
-                      Committed: <strong>{r.committedMealQuantity}</strong> / {r.requestedMealQuantity}{' '}
-                      • Received: <strong className="text-primary">{r.receivedMealQuantity}</strong> •
+                    <div className="text-[#696969]">
+                      Committed: <strong>{r.committedMealQuantity}</strong> /{' '}
+                      {r.requestedMealQuantity} • Received:{' '}
+                      <strong className="text-[#24963F]">{r.receivedMealQuantity}</strong> •
                       Remaining: {r.remainingUncommittedQuantity}
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                      <div className="h-full bg-primary" style={{ width: `${commitPct}%` }} />
+                    <div className="h-2 overflow-hidden rounded-full bg-[#F8F8F8]">
+                      <div className="h-full bg-[#24963F]" style={{ width: `${commitPct}%` }} />
                     </div>
                   </div>
                 );
@@ -406,34 +419,39 @@ export const NgoDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Incoming Donation Offers */}
-      {(activeSection === 'overview' || activeSection === 'offers' || activeSection === 'collections') && (
-        <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-            <FiGift className="h-5 w-5 text-secondary" /> Donation Offers & QR Handover ({offers.length})
-          </h2>
+      {(activeSection === 'overview' ||
+        activeSection === 'offers' ||
+        activeSection === 'collections') && (
+        <div className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
+          <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
+            <Gift className="h-5 w-5 text-[#E23744]" /> Donation Offers &amp; QR Handover (
+            {offers.length})
+          </h3>
           {offers.length === 0 ? (
-            <p className="text-xs text-muted">No donation offers received yet.</p>
+            <p className="text-xs text-[#696969]">No donation offers received yet.</p>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {offers.map((o) => (
-                <div key={o.id} className="space-y-2.5 rounded-xl border border-[#E5E7EB] p-4 text-xs">
+                <div
+                  key={o.id}
+                  className="space-y-2.5 rounded-xl border border-[#E8E8E8] p-4 text-xs"
+                >
                   <div className="flex items-center justify-between font-bold">
                     <span>
                       {o.sellerName} ({o.offeredQuantity} meals)
                     </span>
-                    <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] text-emerald-900">
+                    <span className="rounded bg-[#EAF7EE] px-2 py-0.5 text-[10px] text-[#24963F]">
                       {o.status}
                     </span>
                   </div>
-                  <p className="text-muted">
+                  <p className="text-[#696969]">
                     {o.foodDescription} • {o.dietaryType} • {o.storageCondition}
                   </p>
-                  <div className="flex items-center gap-2 text-[11px] text-muted">
-                    <FiClock className="h-3.5 w-3.5 text-secondary" />
+                  <div className="flex items-center gap-2 text-[11px] text-[#696969]">
+                    <Clock className="h-3.5 w-3.5 text-[#E23744]" />
                     Safe until {new Date(o.safeConsumptionDeadline).toLocaleTimeString()}
                     <span>•</span>
-                    <FiCalendar className="h-3.5 w-3.5 text-primary" />
+                    <Calendar className="h-3.5 w-3.5 text-[#24963F]" />
                     {o.fulfillmentMethod.replace(/_/g, ' ')}
                   </div>
 
@@ -447,61 +465,65 @@ export const NgoDashboardPage: React.FC = () => {
                         onChange={(e) =>
                           setPartialQty({ ...partialQty, [o.id]: Number(e.target.value) })
                         }
-                        className="w-16 rounded-lg border px-2 py-1.5 font-bold"
+                        className="w-16 rounded-lg border border-[#E8E8E8] px-2 py-1.5 font-bold"
                       />
                       <button
                         type="button"
                         onClick={() => handleAcceptOffer(o)}
-                        className="inline-flex items-center gap-1 rounded-xl bg-primary px-3 py-1.5 font-bold text-white"
+                        className="inline-flex items-center gap-1 rounded-xl bg-[#24963F] px-3 py-1.5 font-bold text-white"
                       >
-                        <FiCheckCircle className="h-3.5 w-3.5" /> Accept
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Accept
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRejectOffer(o.id)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-red-200 px-3 py-1.5 font-semibold text-red-600"
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#DC2626]/30 px-3 py-1.5 font-semibold text-[#DC2626]"
                       >
-                        <FiXCircle className="h-3.5 w-3.5" /> Reject
+                        <XCircle className="h-3.5 w-3.5" /> Reject
                       </button>
                     </div>
                   )}
 
-                  {['ACCEPTED', 'READY_FOR_PICKUP', 'IN_TRANSIT'].includes(o.status) && o.qrTokenCode && (
-                    <div className="space-y-2 rounded-xl bg-canvas p-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <div>
-                          <div className="font-bold text-primary-dark">
-                            Collection OTP: {o.otp}
+                  {['ACCEPTED', 'READY_FOR_PICKUP', 'IN_TRANSIT'].includes(o.status) &&
+                    o.qrTokenCode && (
+                      <div className="space-y-2 rounded-xl bg-[#F8F8F8] p-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <div>
+                            <div className="font-bold text-[#1C1C1C]">
+                              Collection OTP: {o.otp}
+                            </div>
+                            <div className="text-[10px] text-[#696969]">{o.qrTokenCode}</div>
+                            {o.fulfillmentMethod === 'FEASTSAVE_DELIVERY_PARTNER' && (
+                              <Link
+                                to={`/orders/${o.id}/track`}
+                                className="mt-1.5 inline-flex items-center gap-1 font-bold text-[#E23744] underline"
+                              >
+                                <Navigation className="h-3 w-3" /> Track Donation Delivery &amp; Chat
+                              </Link>
+                            )}
                           </div>
-                          <div className="text-[10px] text-muted">{o.qrTokenCode}</div>
-                          {o.fulfillmentMethod === 'FEASTSAVE_DELIVERY_PARTNER' && (
-                            <Link
-                              to={`/orders/${o.id}/track`}
-                              className="mt-1.5 inline-flex items-center gap-1 font-bold text-primary underline"
-                            >
-                              <FiNavigation className="h-3 w-3" /> Track Donation Delivery & Chat
-                            </Link>
-                          )}
+                          <QRCodeSVG
+                            value={JSON.stringify({ token: o.qrTokenCode, otp: o.otp })}
+                            size={64}
+                          />
                         </div>
-                        <QRCodeSVG value={JSON.stringify({ token: o.qrTokenCode, otp: o.otp })} size={64} />
+                        <div className="flex gap-2">
+                          <input
+                            value={otpInput[o.id] ?? o.otp ?? ''}
+                            onChange={(e) => setOtpInput({ ...otpInput, [o.id]: e.target.value })}
+                            placeholder="Confirm OTP upon receipt"
+                            className="flex-1 rounded-lg border border-[#E8E8E8] bg-white px-2.5 py-1 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleVerifyOfferCollection(o)}
+                            className="rounded-lg bg-[#24963F] px-3 py-1 font-bold text-white"
+                          >
+                            Confirm Receipt
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex gap-2">
-                        <input
-                          value={otpInput[o.id] ?? o.otp ?? ''}
-                          onChange={(e) => setOtpInput({ ...otpInput, [o.id]: e.target.value })}
-                          placeholder="Confirm OTP upon receipt"
-                          className="flex-1 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1 text-xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleVerifyOfferCollection(o)}
-                          className="rounded-lg bg-primary px-3 py-1 font-bold text-white"
-                        >
-                          Confirm Receipt
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                    )}
                 </div>
               ))}
             </div>
@@ -509,21 +531,23 @@ export const NgoDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Supply-Driven Surplus Claims (Preserved) */}
       {(activeSection === 'overview' || activeSection === 'available') && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
-            <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-              <LuHeartHandshake className="h-5 w-5 text-primary" /> Supply-Driven Surplus Donations (
+          <div className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
+            <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
+              <HandHeart className="h-5 w-5 text-[#24963F]" /> Supply-Driven Surplus Donations (
               {eligible.length})
-            </h2>
+            </h3>
             {eligible.map((item) => (
-              <div key={item.id} className="space-y-2 rounded-xl border p-3 text-xs">
+              <div
+                key={item.id}
+                className="space-y-2 rounded-xl border border-[#E8E8E8] p-3 text-xs"
+              >
                 <div className="flex justify-between font-bold">
                   <span>{item.title}</span>
-                  <span className="text-primary">{item.availableQuantity} left</span>
+                  <span className="text-[#E23744]">{item.availableQuantity} left</span>
                 </div>
-                <div className="text-muted">
+                <div className="text-[#696969]">
                   {item.sellerName} • {item.storageCondition}
                 </div>
                 <div className="flex items-center gap-2">
@@ -535,12 +559,12 @@ export const NgoDashboardPage: React.FC = () => {
                     onChange={(e) =>
                       setClaimQty({ ...claimQty, [item.id]: Number(e.target.value) })
                     }
-                    className="w-16 rounded-lg border px-2 py-1 font-bold"
+                    className="w-16 rounded-lg border border-[#E8E8E8] px-2 py-1 font-bold"
                   />
                   <button
                     type="button"
                     onClick={() => handleClaimSurplus(item.id, item.availableQuantity)}
-                    className="rounded-xl bg-primary px-3 py-1.5 font-bold text-white"
+                    className="rounded-xl bg-[#E23744] px-3 py-1.5 font-bold text-white"
                   >
                     Claim Surplus
                   </button>
@@ -549,19 +573,24 @@ export const NgoDashboardPage: React.FC = () => {
             ))}
           </div>
 
-          <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
-            <h2 className="font-display text-lg font-bold">Direct Surplus Claims ({claims.length})</h2>
+          <div className="space-y-3 rounded-2xl border border-[#E8E8E8] bg-white p-5 shadow-card">
+            <h3 className="font-display text-lg font-bold text-[#1C1C1C]">
+              Direct Surplus Claims ({claims.length})
+            </h3>
             {claims.length === 0 ? (
-              <p className="text-xs text-muted">No direct surplus claims yet.</p>
+              <p className="text-xs text-[#696969]">No direct surplus claims yet.</p>
             ) : (
               claims.map((c) => (
-                <div key={c.id} className="flex items-center justify-between rounded-xl border p-3 text-xs">
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between rounded-xl border border-[#E8E8E8] p-3 text-xs"
+                >
                   <div>
-                    <div className="font-bold">{c.listingTitle}</div>
-                    <div className="text-muted">
+                    <div className="font-bold text-[#1C1C1C]">{c.listingTitle}</div>
+                    <div className="text-[#696969]">
                       {c.sellerName} • {c.quantity} meals • {c.status}
                     </div>
-                    <div className="font-bold text-primary-dark">OTP: {c.otp}</div>
+                    <div className="font-bold text-[#24963F]">OTP: {c.otp}</div>
                   </div>
                   <QRCodeSVG value={JSON.stringify({ token: c.qrTokenCode, otp: c.otp })} size={56} />
                 </div>
@@ -572,10 +601,10 @@ export const NgoDashboardPage: React.FC = () => {
       )}
 
       {activeSection === 'settings' && analytics?.ngo && (
-        <div className="space-y-2 rounded-2xl border border-[#E5E7EB] bg-white p-6 text-xs shadow-sm">
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-            <FiShield className="h-5 w-5 text-primary" /> Verified Organization Profile
-          </h2>
+        <div className="space-y-2 rounded-2xl border border-[#E8E8E8] bg-white p-6 text-xs shadow-card">
+          <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1C]">
+            <ShieldCheck className="h-5 w-5 text-[#24963F]" /> Verified Organization Profile
+          </h3>
           <div>
             <strong>Organization:</strong> {analytics.ngo.organizationName}
           </div>
