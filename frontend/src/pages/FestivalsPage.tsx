@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Award, Calendar, MapPin, Sparkles } from 'lucide-react';
+import { FiAward, FiCalendar, FiMapPin } from 'react-icons/fi';
+import { LuSparkles } from 'react-icons/lu';
 import { ListingCard } from '../components/ListingCard';
 import { apiRequest } from '../services/api';
 import { FestivalEvent, FoodListingView } from '../types/api';
@@ -27,7 +28,7 @@ export const FestivalsPage: React.FC = () => {
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-6">
       <div className="rounded-3xl bg-gradient-to-r from-primary-dark to-emerald-800 p-8 text-white shadow-lg">
         <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold">
-          <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Festival & Wedding Food Rescue
+          <LuSparkles className="h-3.5 w-3.5 text-amber-300" /> Festival & Wedding Food Rescue
         </div>
         <h1 className="mt-3 font-display text-3xl font-extrabold">
           Christmas, New Year & Wedding Surplus Redistribution
@@ -68,10 +69,10 @@ export const FestivalsPage: React.FC = () => {
               <p className="mt-1 text-xs text-ink/70">{fest.description}</p>
               <div className="mt-3 flex flex-wrap gap-3 text-xs text-ink/65">
                 <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5" /> {fest.location.area}
+                  <FiMapPin className="h-3.5 w-3.5" /> {fest.location.area}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5" /> Guests: {fest.actualGuestCount}/{fest.expectedGuestCount}
+                  <FiCalendar className="h-3.5 w-3.5" /> Guests: {fest.actualGuestCount}/{fest.expectedGuestCount}
                 </span>
                 <span>Surplus Pool: {fest.surplusCalculatedMeals} meals</span>
               </div>
@@ -81,7 +82,7 @@ export const FestivalsPage: React.FC = () => {
 
         <div className="space-y-3 rounded-2xl border border-emerald-950/10 bg-white p-6 shadow-sm">
           <h3 className="flex items-center gap-2 font-display text-lg font-bold">
-            <Award className="h-5 w-5 text-secondary" /> Festival Rescue Leaderboard
+            <FiAward className="h-5 w-5 text-secondary" /> Festival Rescue Leaderboard
           </h3>
           {leaderboard.map((row, idx) => (
             <div

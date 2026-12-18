@@ -1,6 +1,7 @@
 import { dbStore } from '../../db/localStore.js';
 import { AppError, generateId, nowIso } from '../../shared/utils.js';
 import { User, VerificationStatus } from '../../types/domain.js';
+import { createNotificationInTransaction } from '../notifications/notification.service.js';
 
 export function getPendingVerifications() {
   const state = dbStore.getState();
@@ -69,16 +70,17 @@ export function verifyPartnerEntity(
     }
 
     if (updatedUserId) {
-      const nid = generateId('notif');
-      draft.notifications[nid] = {
-        id: nid,
-        userId: updatedUserId,
-        type: 'VERIFICATION',
+      createNotificationInTransaction(draft, {
+        recipientUserId: updatedUserId,
+        senderUserId: actor.id,
+        type: 'VERIFICATION_UPDATED',
         title: `Verification Status: ${status}`,
         message: `Your FeastSave partner account status has been updated to ${status}.`,
-        read: false,
-        createdAt: now,
-      };
+        resourceType: entityType,
+        resourceId: id,
+        priority: 'HIGH',
+        deduplicationKey: `verify_${entityType}_${id}_${status}`,
+      });
     }
 
     draft.auditLogs.push({

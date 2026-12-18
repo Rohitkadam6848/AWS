@@ -14,6 +14,36 @@ import { getImpactAnalytics } from '../modules/analytics/analytics.service.js';
 import { loginUser, registerUser, sanitizeUser } from '../modules/auth/auth.service.js';
 import { evaluateFulfillmentFeasibility } from '../modules/delivery/delivery.feasibility.js';
 import {
+  deleteUserNotification,
+  getUnreadNotificationCount,
+  getUserNotificationPreferences,
+  getUserNotifications,
+  markAllUserNotificationsRead,
+  markNotificationAsRead,
+  updateUserNotificationPreferences,
+} from '../modules/notifications/notification.service.js';
+import {
+  acceptDonationOfferAtomic,
+  cancelDonationOffer,
+  cancelFoodRequest,
+  createDonationOffer,
+  createFoodRequest,
+  discoverNgoRequestsForSeller,
+  getAdminDonationAnalytics,
+  getDonationOfferById,
+  getFoodRequestById,
+  getNgoDashboardAnalytics,
+  getSellerDonationAnalytics,
+  listDonationOffersForUser,
+  listNgoOwnFoodRequests,
+  reconcileExpiredRequestsAndOffers,
+  rejectDonationOffer,
+  scheduleDonationOffer,
+  updateFoodRequest,
+  verifyDonationOfferFulfillment,
+  withdrawDonationOffer,
+} from '../modules/ngoRequests/ngoRequests.service.js';
+import {
   acceptDeliveryJob,
   completeDelivery,
   listAvailableDeliveries,
@@ -232,10 +262,43 @@ v1Router.post('/users/favorites/:restaurantId', authenticate, (req: Authenticate
 });
 
 v1Router.get('/notifications', authenticate, (req: AuthenticatedRequest, res) => {
-  const items = Object.values(dbStore.getState().notifications)
-    .filter((n) => n.userId === req.user!.id)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return sendOk(req, res, { notifications: items });
+  const result = getUserNotifications(req.user!, {
+    unreadOnly: req.query.unreadOnly === 'true',
+    category: req.query.category ? String(req.query.category) : undefined,
+    page: req.query.page ? Number(req.query.page) : 1,
+    limit: req.query.limit ? Number(req.query.limit) : 25,
+  });
+  return sendOk(req, res, result);
+});
+
+v1Router.get('/notifications/unread-count', authenticate, (req: AuthenticatedRequest, res) => {
+  return sendOk(req, res, { unreadCount: getUnreadNotificationCount(req.user!) });
+});
+
+v1Router.get('/notifications/preferences', authenticate, (req: AuthenticatedRequest, res) => {
+  return sendOk(req, res, { preferences: getUserNotificationPreferences(req.user!) });
+});
+
+v1Router.patch('/notifications/preferences', authenticate, (req: AuthenticatedRequest, res, next) => {
+  try {
+    const input = parseBody(
+      z.object({
+        inApp: z.boolean().optional(),
+        email: z.boolean().optional(),
+        priceDrops: z.boolean().optional(),
+        nearbySurplus: z.boolean().optional(),
+        orderUpdates: z.boolean().optional(),
+        donationAlerts: z.boolean().optional(),
+        chatMessages: z.boolean().optional(),
+        supportUpdates: z.boolean().optional(),
+      }),
+      req.body
+    );
+    const preferences = updateUserNotificationPreferences(req.user!, input);
+    return sendOk(req, res, { preferences });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ================= RESTAURANTS & REGULAR MENUS =================
@@ -1009,32 +1072,23 @@ v1Router.get(
   }
 );
 
-// ================= NOTIFICATIONS READ =================
+// ================= NOTIFICATIONS READ & DELETE =================
 v1Router.patch('/notifications/read-all', authenticate, (req: AuthenticatedRequest, res) => {
-  const updated = dbStore.runTransaction((draft) => {
-    let count = 0;
-    for (const n of Object.values(draft.notifications)) {
-      if (n.userId === req.user!.id && !n.read) {
-        n.read = true;
-        count += 1;
-      }
-    }
-    return count;
-  });
-  return sendOk(req, res, { markedCount: updated });
+  return sendOk(req, res, markAllUserNotificationsRead(req.user!));
 });
 
 v1Router.patch('/notifications/:id/read', authenticate, (req: AuthenticatedRequest, res, next) => {
   try {
-    const notification = dbStore.runTransaction((draft) => {
-      const n = draft.notifications[String(req.params.id)];
-      if (!n || n.userId !== req.user!.id) {
-        throw new AppError(404, 'NOTIFICATION_NOT_FOUND', 'Notification not found');
-      }
-      n.read = true;
-      return n;
-    });
+    const notification = markNotificationAsRead(String(req.params.id), req.user!);
     return sendOk(req, res, { notification });
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.delete('/notifications/:id', authenticate, (req: AuthenticatedRequest, res, next) => {
+  try {
+    return sendOk(req, res, deleteUserNotification(String(req.params.id), req.user!));
   } catch (err) {
     next(err);
   }
@@ -1394,3 +1448,398 @@ v1Router.get('/refunds/:refundId', authenticate, (req: AuthenticatedRequest, res
   }
   return sendOk(req, res, { refund });
 });
+
+// ================= TWO-WAY NGO FOOD REQUESTS & DONATION OFFERS =================
+const foodRequestSchema = z.object({
+  title: z.string().min(3),
+  description: z.string().min(5),
+  beneficiaryCount: z.number().int().positive(),
+  requestedMealQuantity: z.number().int().positive(),
+  foodCategory: z.string().min(2),
+  dietaryPreference: z.enum(['VEG', 'NON_VEG', 'VEGAN', 'JAIN', 'ANY']),
+  allergenRestrictions: z.array(z.string()).optional(),
+  urgencyLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']),
+  requiredBefore: z.string(),
+  collectionAddress: z.string().min(4),
+  city: z.string().optional(),
+  area: z.string().min(2),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
+  maximumCollectionDistance: z.number().positive().optional(),
+  storageCapacity: z.number().int().nonnegative().optional(),
+  storageConditions: z.array(z.enum(['HOT_HOLD', 'REFRIGERATED', 'AMBIENT', 'FROZEN'])).optional(),
+  transportationAvailable: z.boolean(),
+  preferredFulfillmentMethod: z.enum([
+    'NGO_SELF_PICKUP',
+    'RESTAURANT_DELIVERY',
+    'FEASTSAVE_DELIVERY_PARTNER',
+  ]),
+  contactPreference: z.string().optional(),
+});
+
+v1Router.post(
+  '/ngo/food-requests',
+  authenticate,
+  authorizeRoles('NGO_PARTNER', 'ADMIN'),
+  requireApprovedPartner,
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      const input = parseBody(foodRequestSchema, req.body);
+      const foodRequest = createFoodRequest(req.user!, input);
+      return sendOk(req, res, { foodRequest }, 201);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.get(
+  '/ngo/food-requests',
+  authenticate,
+  authorizeRoles('NGO_PARTNER', 'ADMIN'),
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      const foodRequests = listNgoOwnFoodRequests(req.user!);
+      return sendOk(req, res, { foodRequests });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.get(
+  '/ngo/food-requests/:id',
+  authenticate,
+  authorizeRoles('NGO_PARTNER', 'ADMIN'),
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      return sendOk(req, res, getFoodRequestById(String(req.params.id), req.user!));
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.patch(
+  '/ngo/food-requests/:id',
+  authenticate,
+  authorizeRoles('NGO_PARTNER', 'ADMIN'),
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      const input = parseBody(
+        z.object({
+          title: z.string().min(3).optional(),
+          description: z.string().min(5).optional(),
+          urgencyLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional(),
+          requiredBefore: z.string().optional(),
+          requestedMealQuantity: z.number().int().positive().optional(),
+        }),
+        req.body
+      );
+      const foodRequest = updateFoodRequest(String(req.params.id), req.user!, input);
+      return sendOk(req, res, { foodRequest });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.post(
+  '/ngo/food-requests/:id/cancel',
+  authenticate,
+  authorizeRoles('NGO_PARTNER', 'ADMIN'),
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      const reason = typeof req.body?.reason === 'string' ? req.body.reason : undefined;
+      const foodRequest = cancelFoodRequest(String(req.params.id), req.user!, reason);
+      return sendOk(req, res, { foodRequest });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.get(
+  '/ngo/analytics',
+  authenticate,
+  authorizeRoles('NGO_PARTNER', 'ADMIN'),
+  (req: AuthenticatedRequest, res) => {
+    return sendOk(req, res, getNgoDashboardAnalytics(req.user!));
+  }
+);
+
+// Seller NGO Request Discovery
+v1Router.get(
+  '/seller/ngo-requests',
+  authenticate,
+  authorizeRoles('RESTAURANT_PARTNER', 'FESTIVAL_ORGANIZER', 'ADMIN'),
+  requireApprovedPartner,
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      const requests = discoverNgoRequestsForSeller(req.user!, {
+        area: req.query.area ? String(req.query.area) : undefined,
+        urgency: req.query.urgency ? String(req.query.urgency) : undefined,
+        dietaryPreference: req.query.dietaryPreference ? String(req.query.dietaryPreference) : undefined,
+        foodCategory: req.query.foodCategory ? String(req.query.foodCategory) : undefined,
+        fulfillmentMethod: req.query.fulfillmentMethod ? String(req.query.fulfillmentMethod) : undefined,
+        maxDistanceKm: req.query.maxDistanceKm ? Number(req.query.maxDistanceKm) : undefined,
+        minQuantity: req.query.minQuantity ? Number(req.query.minQuantity) : undefined,
+        status: req.query.status ? String(req.query.status) : undefined,
+        sort: req.query.sort ? (String(req.query.sort) as 'URGENCY' | 'DISTANCE' | 'REMAINING') : undefined,
+      });
+      return sendOk(req, res, { requests });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.get(
+  '/seller/ngo-requests/recommendations',
+  authenticate,
+  authorizeRoles('RESTAURANT_PARTNER', 'FESTIVAL_ORGANIZER', 'ADMIN'),
+  requireApprovedPartner,
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      const recommendations = discoverNgoRequestsForSeller(req.user!, { sort: 'URGENCY' }).slice(0, 6);
+      return sendOk(req, res, { recommendations });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.get(
+  '/seller/ngo-requests/:id',
+  authenticate,
+  authorizeRoles('RESTAURANT_PARTNER', 'FESTIVAL_ORGANIZER', 'ADMIN'),
+  requireApprovedPartner,
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      return sendOk(req, res, getFoodRequestById(String(req.params.id), req.user!));
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.get(
+  '/seller/donation-analytics',
+  authenticate,
+  authorizeRoles('RESTAURANT_PARTNER', 'FESTIVAL_ORGANIZER', 'ADMIN'),
+  (req: AuthenticatedRequest, res) => {
+    return sendOk(req, res, getSellerDonationAnalytics(req.user!));
+  }
+);
+
+// Donation Offers
+const donationOfferSchema = z.object({
+  requestId: z.string().min(1),
+  sellerId: z.string().optional(),
+  foodListingIds: z.array(z.string()).optional(),
+  batchAllocations: z
+    .array(
+      z.object({
+        listingId: z.string().optional(),
+        batchId: z.string(),
+        quantity: z.number().int().positive(),
+      })
+    )
+    .optional(),
+  offeredQuantity: z.number().int().positive(),
+  foodDescription: z.string().min(4),
+  dietaryType: z.enum(['VEG', 'NON_VEG', 'VEGAN', 'JAIN']),
+  preparedAt: z.string(),
+  storageCondition: z.enum(['HOT_HOLD', 'REFRIGERATED', 'AMBIENT', 'FROZEN']),
+  ingredients: z.array(z.string().min(1)).min(1),
+  allergens: z.array(z.string()).default([]),
+  packagingInfo: z.string().min(3),
+  safeConsumptionDeadline: z.string(),
+  latestPickupTime: z.string(),
+  fulfillmentMethod: z.enum([
+    'NGO_SELF_PICKUP',
+    'RESTAURANT_DELIVERY',
+    'FEASTSAVE_DELIVERY_PARTNER',
+  ]),
+  isUnservedOnly: z.boolean(),
+  idempotencyKey: z.string().optional(),
+});
+
+v1Router.post(
+  '/donation-offers',
+  authenticate,
+  authorizeRoles('RESTAURANT_PARTNER', 'FESTIVAL_ORGANIZER', 'ADMIN'),
+  requireApprovedPartner,
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      const input = parseBody(donationOfferSchema, req.body);
+      const headerKey = req.headers['idempotency-key'];
+      const idempotencyKey =
+        typeof headerKey === 'string' && headerKey.trim()
+          ? headerKey.trim()
+          : input.idempotencyKey;
+      const result = createDonationOffer(req.user!, { ...input, idempotencyKey });
+      return sendOk(req, res, result, result.deduplicated ? 200 : 201);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.get('/donation-offers', authenticate, (req: AuthenticatedRequest, res) => {
+  const requestId = req.query.requestId ? String(req.query.requestId) : undefined;
+  return sendOk(req, res, { offers: listDonationOffersForUser(req.user!, requestId) });
+});
+
+v1Router.get('/donation-offers/:id', authenticate, (req: AuthenticatedRequest, res, next) => {
+  try {
+    return sendOk(req, res, getDonationOfferById(String(req.params.id), req.user!));
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.post(
+  '/donation-offers/:id/accept',
+  authenticate,
+  authorizeRoles('NGO_PARTNER', 'ADMIN'),
+  requireApprovedPartner,
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      const input = parseBody(
+        z.object({
+          acceptQuantity: z.number().int().positive().optional(),
+          scheduledCollectionAt: z.string().optional(),
+          idempotencyKey: z.string().optional(),
+        }),
+        req.body || {}
+      );
+      const headerKey = req.headers['idempotency-key'];
+      const idempotencyKey =
+        typeof headerKey === 'string' && headerKey.trim()
+          ? headerKey.trim()
+          : input.idempotencyKey;
+      const result = acceptDonationOfferAtomic(String(req.params.id), req.user!, {
+        ...input,
+        idempotencyKey,
+      });
+      return sendOk(req, res, result);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.post(
+  '/donation-offers/:id/reject',
+  authenticate,
+  authorizeRoles('NGO_PARTNER', 'ADMIN'),
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      const reason = typeof req.body?.reason === 'string' ? req.body.reason : undefined;
+      const offer = rejectDonationOffer(String(req.params.id), req.user!, reason);
+      return sendOk(req, res, { offer });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.post(
+  '/donation-offers/:id/withdraw',
+  authenticate,
+  authorizeRoles('RESTAURANT_PARTNER', 'FESTIVAL_ORGANIZER', 'ADMIN'),
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      const offer = withdrawDonationOffer(String(req.params.id), req.user!);
+      return sendOk(req, res, { offer });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+v1Router.post('/donation-offers/:id/cancel', authenticate, (req: AuthenticatedRequest, res, next) => {
+  try {
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason : undefined;
+    const offer = cancelDonationOffer(String(req.params.id), req.user!, reason);
+    return sendOk(req, res, { offer });
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.post('/donation-offers/:id/schedule', authenticate, (req: AuthenticatedRequest, res, next) => {
+  try {
+    const { scheduledCollectionAt } = parseBody(
+      z.object({ scheduledCollectionAt: z.string() }),
+      req.body
+    );
+    const offer = scheduleDonationOffer(String(req.params.id), req.user!, scheduledCollectionAt);
+    return sendOk(req, res, { offer });
+  } catch (err) {
+    next(err);
+  }
+});
+
+v1Router.post(
+  '/donation-offers/:id/verify-collection',
+  authenticate,
+  (req: AuthenticatedRequest, res, next) => {
+    try {
+      const input = parseBody(
+        z.object({ otpOrToken: z.string().min(4), proofNote: z.string().optional() }),
+        req.body
+      );
+      const result = verifyDonationOfferFulfillment(String(req.params.id), req.user!, input);
+      return sendOk(req, res, result);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Admin NGO & Donation Monitoring
+v1Router.get(
+  '/admin/ngo-requests',
+  authenticate,
+  authorizeRoles('ADMIN'),
+  (req: AuthenticatedRequest, res) => {
+    return sendOk(req, res, {
+      requests: Object.values(dbStore.getState().foodRequests).sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt)
+      ),
+    });
+  }
+);
+
+v1Router.get(
+  '/admin/donation-offers',
+  authenticate,
+  authorizeRoles('ADMIN'),
+  (req: AuthenticatedRequest, res) => {
+    return sendOk(req, res, {
+      offers: Object.values(dbStore.getState().donationOffers).sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt)
+      ),
+    });
+  }
+);
+
+v1Router.get(
+  '/admin/donation-analytics',
+  authenticate,
+  authorizeRoles('ADMIN'),
+  (req: AuthenticatedRequest, res) => {
+    return sendOk(req, res, getAdminDonationAnalytics());
+  }
+);
+
+v1Router.post(
+  '/admin/reconcile-donations',
+  authenticate,
+  authorizeRoles('ADMIN'),
+  (req: AuthenticatedRequest, res) => {
+    return sendOk(req, res, reconcileExpiredRequestsAndOffers());
+  }
+);

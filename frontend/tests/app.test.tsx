@@ -1,12 +1,27 @@
-import { configureStore } from '@reduxjs/toolkit';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
-import { store } from '../src/store/store';
+import { logout, prependNotification, setSession, store } from '../src/store/store';
+import { User } from '../src/types/api';
 
-describe('FeastSave Redesigned Frontend Smoke Tests', () => {
-  it('renders single-row navbar, redesigned hero, categories, and FeastSave Assist trigger', async () => {
+function makeUser(role: User['role'], name: string, id: string): User {
+  return {
+    id,
+    email: `${role.toLowerCase()}@feastsave.in`,
+    name,
+    phone: '+91 98230 00000',
+    role,
+    verificationStatus: 'APPROVED',
+    dietaryPreferences: ['VEG'],
+    addresses: [],
+    favorites: [],
+    loyaltyPoints: 0,
+  };
+}
+
+describe('FeastSave Role-Based Layouts, Navigation Isolation & Session Clearing', () => {
+  beforeEach(() => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
@@ -17,6 +32,22 @@ describe('FeastSave Redesigned Frontend Smoke Tests', () => {
             listings: [],
             restaurants: [],
             menuItems: [],
+            notifications: [],
+            unreadCount: 0,
+            orders: [],
+            tickets: [],
+            foodRequests: [],
+            offers: [],
+            donations: [],
+            claims: [],
+            deliveries: [],
+            jobs: [],
+            conversations: [],
+            requests: [],
+            counts: {},
+            complaints: [],
+            auditLogs: [],
+            users: [],
             measured: {
               totalMealsRescued: 100,
               mealsSold: 15,
@@ -25,35 +56,154 @@ describe('FeastSave Redesigned Frontend Smoke Tests', () => {
               sellerRevenueRecoveredInr: 2700,
               fulfilledOrdersCount: 2,
               totalOrdersCount: 2,
+              totalMealsRequested: 100,
+              mealsCommitted: 100,
+              mealsReceived: 0,
+              remainingRequirement: 0,
+              totalFulfilledDonatedMeals: 0,
+              unfulfilledMealDemand: 0,
+              donationCompletionRatePercent: 0,
+              ngosSupportedCount: 1,
             },
             estimated: {
               foodWasteAvoidedKg: 45,
               co2eAvoidedKg: 112.5,
-              conversionMethodology: {
-                avgMealWeightKg: 0.45,
-                co2ePerKgFoodWaste: 2.5,
-                note: 'Estimated',
-              },
+              foodWastePreventedKg: 45,
+              conversionMethodology: { avgMealWeightKg: 0.45, co2ePerKgFoodWaste: 2.5, note: 'Estimated' },
             },
             records: [],
           },
         }),
       })
     );
+  });
 
+  afterEach(() => {
+    cleanup();
+    store.dispatch(logout());
+    window.history.pushState({}, '', '/');
+  });
+
+  it('Customer sees customer navigation without partner sidebar', async () => {
+    store.dispatch(setSession({ user: makeUser('CUSTOMER', 'Aarav', 'usr_c1'), token: 'tok_c1' }));
+    window.history.pushState({}, '', '/');
     render(
       <Provider store={store}>
         <App />
       </Provider>
     );
+    expect(screen.getByRole('heading', { name: /Good Food\. Great Prices\. Zero Waste\./i })).toBeInTheDocument();
+    expect(screen.getByLabelText('Customer navigation')).toBeInTheDocument();
+    expect(screen.queryByText(/FeastSave Kitchen/i)).not.toBeInTheDocument();
+  });
 
-    expect(screen.getAllByText(/FeastSave/i).length).toBeGreaterThan(0);
-    expect(
-      screen.getByRole('heading', { name: /Good Food\. Great Prices\. Zero Waste\./i })
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Christmas Feast Rescue — Celebrate More, Waste Less\./i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Open FeastSave Assist/i)).toBeInTheDocument();
-    expect(await screen.findByText(/What’s on your mind\?/i)).toBeInTheDocument();
-    expect(configureStore).toBeDefined();
+  it('Restaurant partner sees only restaurant sidebar without customer cart', async () => {
+    store.dispatch(setSession({ user: makeUser('RESTAURANT_PARTNER', 'Meera', 'usr_r1'), token: 'tok_r1' }));
+    window.history.pushState({}, '', '/dashboard/restaurant');
+    render(
+      <Provider store={store}>
+        <App />
+      </Provider>
+    );
+    expect(await screen.findByText(/FeastSave Kitchen/i)).toBeInTheDocument();
+    expect(screen.getByText(/NGO Food Requests/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Open FeastSave Assist/i)).not.toBeInTheDocument();
+  });
+
+  it('NGO partner sees NGO Hub navigation & Create Food Request', async () => {
+    store.dispatch(setSession({ user: makeUser('NGO_PARTNER', 'Hope NGO', 'usr_n1'), token: 'tok_n1' }));
+    window.history.pushState({}, '', '/dashboard/ngo');
+    render(
+      <Provider store={store}>
+        <App />
+      </Provider>
+    );
+    expect((await screen.findAllByText(/FeastSave NGO Hub/i)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Create Food Request/i).length).toBeGreaterThan(0);
+  });
+
+  it('Festival Organizer, Delivery Partner & Admin see their respective layouts and unauthorized routes are blocked', async () => {
+    store.dispatch(setSession({ user: makeUser('FESTIVAL_ORGANIZER', 'Rohan', 'usr_f1'), token: 'tok_f1' }));
+    window.history.pushState({}, '', '/dashboard/festival');
+    render(
+      <Provider store={store}>
+        <App />
+      </Provider>
+    );
+    expect(await screen.findByText(/FeastSave Events/i)).toBeInTheDocument();
+    cleanup();
+
+    store.dispatch(setSession({ user: makeUser('DELIVERY_PARTNER', 'Vikram', 'usr_d1'), token: 'tok_d1' }));
+    window.history.pushState({}, '', '/dashboard/delivery');
+    render(
+      <Provider store={store}>
+        <App />
+      </Provider>
+    );
+    expect(await screen.findByText(/FeastSave Rider/i)).toBeInTheDocument();
+    cleanup();
+
+    // Unauthorized access to Admin dashboard as Delivery Partner is blocked
+    window.history.pushState({}, '', '/dashboard/admin');
+    render(
+      <Provider store={store}>
+        <App />
+      </Provider>
+    );
+    expect(await screen.findByText(/Access Restricted/i)).toBeInTheDocument();
+    cleanup();
+
+    store.dispatch(setSession({ user: makeUser('ADMIN', 'Admin', 'usr_a1'), token: 'tok_a1' }));
+    window.history.pushState({}, '', '/dashboard/admin');
+    render(
+      <Provider store={store}>
+        <App />
+      </Provider>
+    );
+    expect((await screen.findAllByText(/FeastSave Admin/i)).length).toBeGreaterThan(0);
+  });
+
+  it('Logout clears previous account notifications and blocks mismatched recipient events', () => {
+    store.dispatch(setSession({ user: makeUser('CUSTOMER', 'User A', 'usr_a'), token: 'tok_a' }));
+    store.dispatch(
+      prependNotification({
+        ownerUserId: 'usr_a',
+        item: {
+          id: 'n1',
+          recipientUserId: 'usr_a',
+          userId: 'usr_a',
+          type: 'ORDER_CONFIRMED',
+          title: 'Secret A',
+          message: 'Order A',
+          isRead: false,
+          read: false,
+          createdAt: new Date().toISOString(),
+        },
+      })
+    );
+    expect(store.getState().notifications.items.length).toBe(1);
+
+    // Mismatched notification for usr_b must be ignored
+    store.dispatch(
+      prependNotification({
+        ownerUserId: 'usr_a',
+        item: {
+          id: 'n2',
+          recipientUserId: 'usr_b',
+          userId: 'usr_b',
+          type: 'ORDER_CONFIRMED',
+          title: 'Secret B',
+          message: 'Order B',
+          isRead: false,
+          read: false,
+          createdAt: new Date().toISOString(),
+        },
+      })
+    );
+    expect(store.getState().notifications.items.length).toBe(1);
+
+    store.dispatch(logout());
+    expect(store.getState().notifications.items.length).toBe(0);
+    expect(store.getState().notifications.unreadCount).toBe(0);
   });
 });

@@ -3,7 +3,10 @@ import { createAndPushNotification, emitToRoom } from '../../realtime/eventBus.j
 import { AppError, generateId, nowIso } from '../../shared/utils.js';
 import { User } from '../../types/domain.js';
 import { recordImpactInTransaction } from '../analytics/analytics.service.js';
-import { ensureConversationInTransaction } from '../chat/chat.service.js';
+import {
+  ensureConversationForOfferInTransaction,
+  ensureConversationInTransaction,
+} from '../chat/chat.service.js';
 
 export function toggleDeliveryPartnerOnline(actor: User, isOnline: boolean) {
   return dbStore.runTransaction((draft) => {
@@ -77,6 +80,28 @@ export function acceptDeliveryJob(deliveryId: string, actor: User) {
       emitToRoom(`order:${order.id}`, 'order:status:update', {
         orderId: order.id,
         status: order.status,
+        deliveryId: job.id,
+        conversationId: conv.id,
+      });
+    } else if (job.offerId && draft.donationOffers[job.offerId]) {
+      const offer = draft.donationOffers[job.offerId];
+      const conv = ensureConversationForOfferInTransaction(draft, offer, job.id, actor.id, actor.name);
+      offer.conversationId = conv.id;
+      offer.updatedAt = now;
+      createAndPushNotification(draft, {
+        userId: offer.ngoOwnerId,
+        recipientRole: 'NGO_PARTNER',
+        type: 'DELIVERY_ASSIGNED',
+        title: `Donation Delivery Partner Assigned`,
+        message: `${actor.name} will pick up ${offer.acceptedQuantity} meals from ${offer.sellerName}.`,
+        resourceType: 'DONATION_OFFER',
+        resourceId: offer.id,
+        actionUrl: `/ngo/offers`,
+        metadata: { offerId: offer.id, deliveryId: job.id, conversationId: conv.id },
+      });
+      emitToRoom(`order:${offer.id}`, 'order:status:update', {
+        orderId: offer.id,
+        status: 'DELIVERY_PARTNER_ASSIGNED',
         deliveryId: job.id,
         conversationId: conv.id,
       });
@@ -184,6 +209,23 @@ export function markDeliveryPickedUp(deliveryId: string, actor: User, pickupOtp:
         orderId: order.id,
         status: order.status,
       });
+    } else if (job.offerId && draft.donationOffers[job.offerId]) {
+      const offer = draft.donationOffers[job.offerId];
+      offer.status = 'IN_TRANSIT';
+      offer.updatedAt = now;
+      createAndPushNotification(draft, {
+        userId: offer.ngoOwnerId,
+        recipientRole: 'NGO_PARTNER',
+        type: 'COLLECTION_REMINDER',
+        title: `Donation Meals In Transit`,
+        message: `${job.partnerName} picked up ${offer.acceptedQuantity} meals from ${offer.sellerName}.`,
+        resourceType: 'DONATION_OFFER',
+        resourceId: offer.id,
+      });
+      emitToRoom(`order:${offer.id}`, 'order:status:update', {
+        orderId: offer.id,
+        status: 'IN_TRANSIT',
+      });
     }
 
     return job;
@@ -252,6 +294,50 @@ export function completeDelivery(deliveryId: string, actor: User, deliveryOtp: s
       });
       emitToRoom(`order:${order.id}`, 'order:status:update', {
         orderId: order.id,
+        status: 'DELIVERED',
+        trackingStopped: true,
+      });
+    } else if (job.offerId && draft.donationOffers[job.offerId]) {
+      const offer = draft.donationOffers[job.offerId];
+      offer.status = 'DELIVERED';
+      offer.fulfilledQuantity = offer.acceptedQuantity;
+      offer.proofNote = job.proofNote;
+      offer.updatedAt = now;
+      if (offer.qrTokenCode && draft.pickupTokens[offer.qrTokenCode]) {
+        draft.pickupTokens[offer.qrTokenCode].used = true;
+        draft.pickupTokens[offer.qrTokenCode].usedAt = now;
+      }
+      const req = draft.foodRequests[offer.requestId];
+      if (req) {
+        req.receivedMealQuantity += offer.fulfilledQuantity;
+        if (req.receivedMealQuantity >= req.requestedMealQuantity) {
+          req.status = 'FULFILLED';
+        }
+        req.updatedAt = now;
+      }
+      recordImpactInTransaction(draft, {
+        sourceType: 'DONATION_OFFER',
+        sourceId: offer.id,
+        channel: 'DONATED',
+        sellerId: offer.sellerId,
+        festivalId: offer.sellerType === 'FESTIVAL' ? offer.sellerId : undefined,
+        ngoId: offer.ngoId,
+        requestId: offer.requestId,
+        mealsRescued: offer.fulfilledQuantity,
+        customerSavingsInr: 0,
+        sellerRecoveredInr: 0,
+      });
+      createAndPushNotification(draft, {
+        userId: offer.ngoOwnerId,
+        recipientRole: 'NGO_PARTNER',
+        type: 'DONATION_COMPLETED',
+        title: `Donation Delivered (${offer.fulfilledQuantity} meals)`,
+        message: `${offer.fulfilledQuantity} meals from ${offer.sellerName} delivered safely.`,
+        resourceType: 'DONATION_OFFER',
+        resourceId: offer.id,
+      });
+      emitToRoom(`order:${offer.id}`, 'order:status:update', {
+        orderId: offer.id,
         status: 'DELIVERED',
         trackingStopped: true,
       });

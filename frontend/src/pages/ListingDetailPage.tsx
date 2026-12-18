@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, ShieldCheck, ShoppingCart, Truck } from 'lucide-react';
+import {
+  FiAlertTriangle,
+  FiCheckCircle,
+  FiClock,
+  FiShield,
+  FiShoppingCart,
+  FiTruck,
+} from 'react-icons/fi';
 import { useDispatch } from 'react-redux';
 import { useNavigate, useParams } from 'react-router-dom';
 import { apiRequest } from '../services/api';
@@ -75,7 +82,7 @@ export const ListingDetailPage: React.FC = () => {
           {/* Fulfillment Feasibility Box */}
           <div className="rounded-xl border border-emerald-950/10 p-3 text-xs">
             <div className="mb-1 flex items-center gap-1.5 font-bold text-ink">
-              <Truck className="h-4 w-4 text-primary" /> Deadline-Aware Fulfillment Check
+              <FiTruck className="h-4 w-4 text-primary" /> Deadline-Aware Fulfillment Check
             </div>
             <div className="flex gap-4">
               <span className={feasibility.deliveryEligible ? 'text-emerald-700 font-semibold' : 'text-red-600'}>
@@ -120,7 +127,7 @@ export const ListingDetailPage: React.FC = () => {
               }}
               className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white hover:bg-primary-dark disabled:opacity-50"
             >
-              <ShoppingCart className="h-4 w-4" /> Reserve & Checkout
+              <FiShoppingCart className="h-4 w-4" /> Reserve & Checkout
             </button>
           </div>
         </div>
@@ -130,7 +137,7 @@ export const ListingDetailPage: React.FC = () => {
       <div className="grid gap-6 md:grid-cols-2">
         <div className="space-y-3 rounded-2xl border border-emerald-950/10 bg-white p-6 shadow-sm">
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-primary-dark">
-            <ShieldCheck className="h-5 w-5" /> Food Safety & Batch Traceability
+            <FiShield className="h-5 w-5" /> Food Safety & Batch Traceability
           </h2>
           <ul className="space-y-2 text-xs text-ink/80">
             <li>
@@ -153,7 +160,7 @@ export const ListingDetailPage: React.FC = () => {
               <strong>Ingredients:</strong> {listing.ingredients.join(', ')}
             </li>
             <li className="flex items-center gap-1 text-amber-800">
-              <AlertTriangle className="h-3.5 w-3.5" />
+              <FiAlertTriangle className="h-3.5 w-3.5" />
               <strong>Allergens:</strong>{' '}
               {listing.allergens.length ? listing.allergens.join(', ') : 'None declared'}
             </li>
@@ -162,7 +169,7 @@ export const ListingDetailPage: React.FC = () => {
 
         <div className="space-y-3 rounded-2xl border border-emerald-950/10 bg-white p-6 shadow-sm">
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
-            <Clock className="h-5 w-5 text-secondary" /> Dynamic Price History Audit
+            <FiClock className="h-5 w-5 text-secondary" /> Dynamic Price History Audit
           </h2>
           {listing.priceHistory.length === 0 ? (
             <p className="text-xs text-ink/60">Initial dynamic price applied at listing creation.</p>
@@ -170,7 +177,7 @@ export const ListingDetailPage: React.FC = () => {
             <div className="space-y-2">
               {listing.priceHistory.map((p, i) => (
                 <div key={i} className="flex items-start gap-2 rounded-lg bg-canvas p-2.5 text-xs">
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                  <FiCheckCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
                   <div>
                     <div className="font-semibold">
                       ₹{p.oldPrice} → ₹{p.newPrice} ({p.discountPercent}% off)

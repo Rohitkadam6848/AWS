@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { FiShield } from 'react-icons/fi';
 import { useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { getHomeRouteForRole } from '../components/ProtectedRoute';
+import { getSharedSocket } from '../hooks/useSocket';
 import { apiRequest } from '../services/api';
-import { setSession } from '../store/store';
+import { resetNotifications, setSession } from '../store/store';
 import { User, UserRole } from '../types/api';
 
 const DEMO_ACCOUNTS: { label: string; email: string; role: UserRole }[] = [
   { label: 'Customer (Aarav)', email: 'aarav@feastsave.in', role: 'CUSTOMER' },
-  { label: 'Restaurant Seller (Meera)', email: 'seller@feastsave.in', role: 'RESTAURANT_PARTNER' },
+  { label: 'Restaurant A — Deccan Spice (Meera)', email: 'seller@feastsave.in', role: 'RESTAURANT_PARTNER' },
+  { label: 'Restaurant B — Sahyadri Veg (Kabir)', email: 'seller2@feastsave.in', role: 'RESTAURANT_PARTNER' },
   { label: 'Christmas Organizer (Rohan)', email: 'christmas@feastsave.in', role: 'FESTIVAL_ORGANIZER' },
   { label: 'Delivery Partner (Vikram)', email: 'driver@feastsave.in', role: 'DELIVERY_PARTNER' },
   { label: 'NGO Partner (Hope Foundation)', email: 'ngo@feastsave.in', role: 'NGO_PARTNER' },
@@ -27,13 +30,12 @@ export const LoginRegisterPage: React.FC = () => {
   const [orgName, setOrgName] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const redirectByRole = (userRole: UserRole) => {
-    if (userRole === 'RESTAURANT_PARTNER') navigate('/dashboard/restaurant');
-    else if (userRole === 'FESTIVAL_ORGANIZER') navigate('/dashboard/festival');
-    else if (userRole === 'DELIVERY_PARTNER') navigate('/dashboard/delivery');
-    else if (userRole === 'NGO_PARTNER') navigate('/dashboard/ngo');
-    else if (userRole === 'ADMIN') navigate('/dashboard/admin');
-    else navigate('/');
+  const activateSession = (res: { user: User; token: string }) => {
+    const oldSock = getSharedSocket(null);
+    oldSock?.disconnect();
+    dispatch(resetNotifications());
+    dispatch(setSession(res));
+    navigate(getHomeRouteForRole(res.user.role));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -50,8 +52,7 @@ export const LoginRegisterPage: React.FC = () => {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      dispatch(setSession(res));
-      redirectByRole(res.user.role);
+      activateSession(res);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Authentication failed');
     }
@@ -64,8 +65,7 @@ export const LoginRegisterPage: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ email: demoEmail, password: 'FeastSave@2026' }),
       });
-      dispatch(setSession(res));
-      redirectByRole(res.user.role);
+      activateSession(res);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Demo login failed');
     }
@@ -75,7 +75,7 @@ export const LoginRegisterPage: React.FC = () => {
     <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 md:grid-cols-2">
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-3xl border border-emerald-950/10 bg-white p-6 shadow-sm"
+        className="space-y-4 rounded-3xl border border-[#E5E7EB] bg-white p-6 shadow-sm"
       >
         <div className="flex gap-2">
           <button
@@ -107,19 +107,19 @@ export const LoginRegisterPage: React.FC = () => {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Full Name"
-              className="w-full rounded-xl border border-emerald-950/15 px-3 py-2.5 text-sm"
+              className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm"
             />
             <input
               required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="Phone Number"
-              className="w-full rounded-xl border border-emerald-950/15 px-3 py-2.5 text-sm"
+              className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm"
             />
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as UserRole)}
-              className="w-full rounded-xl border border-emerald-950/15 px-3 py-2.5 text-sm"
+              className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm"
             >
               <option value="CUSTOMER">Customer</option>
               <option value="RESTAURANT_PARTNER">Restaurant Partner (Requires Admin Approval)</option>
@@ -132,7 +132,7 @@ export const LoginRegisterPage: React.FC = () => {
                 value={orgName}
                 onChange={(e) => setOrgName(e.target.value)}
                 placeholder="Restaurant / NGO Organization Name"
-                className="w-full rounded-xl border border-emerald-950/15 px-3 py-2.5 text-sm"
+                className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm"
               />
             )}
           </>
@@ -144,7 +144,7 @@ export const LoginRegisterPage: React.FC = () => {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Email address"
-          className="w-full rounded-xl border border-emerald-950/15 px-3 py-2.5 text-sm"
+          className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm"
         />
         <input
           type="password"
@@ -152,7 +152,7 @@ export const LoginRegisterPage: React.FC = () => {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Password"
-          className="w-full rounded-xl border border-emerald-950/15 px-3 py-2.5 text-sm"
+          className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm"
         />
 
         <button
@@ -163,15 +163,14 @@ export const LoginRegisterPage: React.FC = () => {
         </button>
       </form>
 
-      {/* Clearly Labeled Hackathon Demo Accounts */}
-      <div className="space-y-4 rounded-3xl border border-emerald-950/10 bg-white p-6 shadow-sm">
+      <div className="space-y-4 rounded-3xl border border-[#E5E7EB] bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2 text-primary-dark">
-          <ShieldCheck className="h-5 w-5" />
-          <h2 className="font-display text-lg font-bold">AWS Winter Hacks Demo Accounts</h2>
+          <FiShield className="h-5 w-5" />
+          <h2 className="font-display text-lg font-bold">Demo Accounts (Password: FeastSave@2026)</h2>
         </div>
-        <p className="text-xs text-ink/65">
-          Clearly labeled sample accounts (password: <code>FeastSave@2026</code>) to test every
-          role-protected workflow and the Christmas 100-meal scenario:
+        <p className="text-xs text-muted">
+          Signing in automatically switches layouts, clears previous session notifications, and
+          routes to the appropriate workspace:
         </p>
         <div className="grid gap-2">
           {DEMO_ACCOUNTS.map((acc) => (
@@ -179,11 +178,11 @@ export const LoginRegisterPage: React.FC = () => {
               key={acc.email}
               type="button"
               onClick={() => quickDemoLogin(acc.email)}
-              className="flex items-center justify-between rounded-xl border border-emerald-950/10 px-4 py-2.5 text-left text-xs hover:border-primary hover:bg-emerald-50/60"
+              className="flex items-center justify-between rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-left text-xs hover:border-primary hover:bg-emerald-50/60"
             >
               <div>
                 <div className="font-bold text-ink">{acc.label}</div>
-                <div className="text-ink/60">{acc.email}</div>
+                <div className="text-muted">{acc.email}</div>
               </div>
               <span className="rounded-lg bg-primary-light px-2.5 py-1 font-bold text-primary-dark">
                 Sign In →

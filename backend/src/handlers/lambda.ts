@@ -3,6 +3,7 @@ import { createApp } from '../app.js';
 import { dbStore } from '../db/localStore.js';
 import { seedDatabase } from '../db/seedData.js';
 import { runSellToDonateEngine } from '../modules/donations/donations.service.js';
+import { reconcileExpiredRequestsAndOffers } from '../modules/ngoRequests/ngoRequests.service.js';
 import { applyDynamicPricingToListing } from '../modules/pricing/pricing.service.js';
 
 seedDatabase(false);
@@ -23,7 +24,8 @@ export const handler = async (event: Record<string, unknown>, context: Record<st
       }
     });
     const donationResult = runSellToDonateEngine();
-    return { statusCode: 200, body: JSON.stringify({ repriced: true, donationResult }) };
+    const reconciled = reconcileExpiredRequestsAndOffers();
+    return { statusCode: 200, body: JSON.stringify({ repriced: true, donationResult, reconciled }) };
   }
 
   return httpHandler(event, context);

@@ -2,7 +2,7 @@ import { config } from '../../config/env.js';
 import { DatabaseState, dbStore } from '../../db/localStore.js';
 import { createAndPushNotification, emitToRoom } from '../../realtime/eventBus.js';
 import { AppError, generateId, nowIso } from '../../shared/utils.js';
-import { ChatMessage, Conversation, Order, User } from '../../types/domain.js';
+import { ChatMessage, Conversation, DonationOffer, Order, User } from '../../types/domain.js';
 
 export function sanitizeText(input: string): string {
   return input
@@ -39,6 +39,42 @@ export function ensureConversationInTransaction(
     deliveryPartnerId: partnerId,
     deliveryPartnerName: partnerName,
     conversationType: 'CUSTOMER_DELIVERY',
+    status: 'ACTIVE',
+    createdAt: now,
+  };
+  draft.conversations[convId] = conv;
+  draft.messages[convId] = [];
+  return conv;
+}
+
+export function ensureConversationForOfferInTransaction(
+  draft: DatabaseState,
+  offer: DonationOffer,
+  deliveryId: string,
+  partnerId: string,
+  partnerName: string
+): Conversation {
+  const existing = Object.values(draft.conversations).find((c) => c.orderId === offer.id);
+  const now = nowIso();
+  if (existing) {
+    existing.deliveryPartnerId = partnerId;
+    existing.deliveryPartnerName = partnerName;
+    existing.status = 'ACTIVE';
+    existing.deliveryId = deliveryId;
+    return existing;
+  }
+
+  const convId = generateId('conv');
+  const conv: Conversation = {
+    id: convId,
+    orderId: offer.id,
+    offerId: offer.id,
+    deliveryId,
+    customerId: offer.ngoOwnerId,
+    customerName: offer.ngoName,
+    deliveryPartnerId: partnerId,
+    deliveryPartnerName: partnerName,
+    conversationType: 'NGO_DELIVERY',
     status: 'ACTIVE',
     createdAt: now,
   };
@@ -134,6 +170,7 @@ export function sendChatMessage(
     }
 
     const order = draft.orders[conv.orderId];
+    const offer = conv.offerId ? draft.donationOffers[conv.offerId] : undefined;
     if (order) {
       if (order.status === 'CANCELLED' || order.status === 'REFUNDED') {
         throw new AppError(409, 'CHAT_CLOSED', 'Chat is closed for cancelled orders');
@@ -151,6 +188,8 @@ export function sendChatMessage(
           );
         }
       }
+    } else if (offer && ['CANCELLED', 'REJECTED', 'EXPIRED'].includes(offer.status)) {
+      throw new AppError(409, 'CHAT_CLOSED', 'Chat is closed for cancelled or expired donations');
     }
 
     if (conv.status === 'CLOSED') {

@@ -115,4 +115,19 @@ Error format:
 - `POST /support/tickets/:ticketId/refund-request`, `POST /support/tickets/:ticketId/replacement-request`, `POST /support/tickets/:ticketId/escalate`
 - `POST /seller/support/tickets/:ticketId/respond` — Restaurant responds to complaints on its own orders
 - `POST /admin/support/tickets/:ticketId/resolve` — Admin approves policy-validated refunds/resolutions
-- `PATCH /notifications/:id/read`, `PATCH /notifications/read-all` — Mark notifications read
+
+### 14. Personalized Notifications (`/api/v1/notifications`)
+- `GET /notifications` — Paginated personalized notifications (`unreadOnly`, `category`, `page`, `limit`)
+- `GET /notifications/unread-count` — Authenticated user's unread count
+- `PATCH /notifications/:id/read` — Mark owned notification read (`403` for other users)
+- `PATCH /notifications/read-all` — Mark all owned notifications read
+- `DELETE /notifications/:id` — Delete owned notification (`403` for other users)
+- `GET /notifications/preferences`, `PATCH /notifications/preferences` — Manage preferences (food safety/recall alerts always mandatory)
+
+### 15. Two-Way NGO Food Requests, Donation Offers & Analytics
+- `POST /ngo/food-requests`, `GET /ngo/food-requests`, `GET /ngo/food-requests/:id`, `PATCH /ngo/food-requests/:id`, `POST /ngo/food-requests/:id/cancel`
+- `GET /ngo/analytics` — NGO demand, commitments, receipts & waste prevented
+- `GET /seller/ngo-requests`, `GET /seller/ngo-requests/:id`, `GET /seller/ngo-requests/recommendations`, `GET /seller/donation-analytics`
+- `POST /donation-offers`, `GET /donation-offers`, `GET /donation-offers/:id`
+- `POST /donation-offers/:id/accept`, `POST /donation-offers/:id/reject`, `POST /donation-offers/:id/withdraw`, `POST /donation-offers/:id/cancel`, `POST /donation-offers/:id/schedule`, `POST /donation-offers/:id/verify-collection`
+- `GET /admin/ngo-requests`, `GET /admin/donation-offers`, `GET /admin/donation-analytics`, `POST /admin/reconcile-donations`

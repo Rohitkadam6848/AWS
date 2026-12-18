@@ -10,6 +10,7 @@ import {
 import { DonationClaim, FoodListing, NGOProfile, User } from '../../types/domain.js';
 import { recordImpactInTransaction } from '../analytics/analytics.service.js';
 import { assertListingIsSafeForAction } from '../foodSafety/foodSafety.service.js';
+import { createNotificationInTransaction } from '../notifications/notification.service.js';
 
 export function rankEligibleNgosForListing(listing: FoodListing, ngos: NGOProfile[]) {
   return ngos
@@ -63,17 +64,20 @@ export function runSellToDonateEngine(forceListingId?: string, now: Date = new D
       const notifiedNgos: string[] = [];
 
       for (const match of ranked) {
-        const notifId = generateId('notif');
-        draft.notifications[notifId] = {
-          id: notifId,
-          userId: match.ngo.ownerId,
-          type: 'DONATION',
+        createNotificationInTransaction(draft, {
+          recipientUserId: match.ngo.ownerId,
+          recipientRole: 'NGO_PARTNER',
+          senderUserId: listing.ownerId,
+          type: 'NEW_ELIGIBLE_DONATION',
           title: `Surplus Donation Ready: ${listing.title}`,
           message: `${listing.availableQuantity} safe meals available from ${listing.sellerName} (${match.distanceKm} km away). Claim before deadline.`,
-          read: false,
+          resourceType: 'LISTING',
+          resourceId: listing.id,
+          actionUrl: '/ngo/available-donations',
+          priority: 'HIGH',
+          deduplicationKey: `s2d_${listing.id}_${match.ngo.ownerId}`,
           metadata: { listingId: listing.id, matchScore: match.matchScore },
-          createdAt: nowIso(),
-        };
+        });
         notifiedNgos.push(match.ngo.organizationName);
       }
 

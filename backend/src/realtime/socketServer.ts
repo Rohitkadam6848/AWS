@@ -70,12 +70,16 @@ export function attachSocketServer(httpServer: HttpServer) {
         const orderId = String(payload?.orderId || '');
         const state = dbStore.getState();
         const order = state.orders[orderId];
-        const job = order?.deliveryId ? state.deliveries[order.deliveryId] : undefined;
+        const offer = !order ? state.donationOffers[orderId] : undefined;
+        const deliveryId = order ? order.deliveryId : offer?.deliveryId;
+        const job = deliveryId ? state.deliveries[deliveryId] : undefined;
+        const ownerCustomerId = order ? order.customerId : offer?.ngoOwnerId;
+        const ownerSellerId = order ? order.sellerOwnerId : offer?.sellerOwnerId;
         if (
-          !order ||
+          (!order && !offer) ||
           (user.role !== 'ADMIN' &&
-            order.customerId !== user.id &&
-            order.sellerOwnerId !== user.id &&
+            ownerCustomerId !== user.id &&
+            ownerSellerId !== user.id &&
             job?.partnerId !== user.id)
         ) {
           ack?.({ ok: false, error: 'FORBIDDEN' });

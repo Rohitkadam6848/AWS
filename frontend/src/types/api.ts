@@ -247,13 +247,114 @@ export interface ImpactResponse {
 
 export interface NotificationItem {
   id: string;
+  recipientUserId?: string;
   userId: string;
+  recipientRole?: UserRole;
+  senderUserId?: string;
   type: string;
   title: string;
   message: string;
+  resourceType?: string;
+  resourceId?: string;
+  actionUrl?: string;
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  isRead?: boolean;
   read: boolean;
+  readAt?: string;
   metadata?: Record<string, unknown>;
   createdAt: string;
+}
+
+export interface NotificationPreferences {
+  inApp: boolean;
+  email: boolean;
+  priceDrops: boolean;
+  nearbySurplus: boolean;
+  orderUpdates: boolean;
+  donationAlerts: boolean;
+  chatMessages: boolean;
+  supportUpdates: boolean;
+  safetyAlertsMandatory: boolean;
+}
+
+export type DonationFulfillmentMethod =
+  | 'NGO_SELF_PICKUP'
+  | 'RESTAURANT_DELIVERY'
+  | 'FEASTSAVE_DELIVERY_PARTNER';
+
+export interface FoodRequest {
+  id: string;
+  ngoId: string;
+  ngoName: string;
+  ngoVerified: boolean;
+  createdBy: string;
+  title: string;
+  description: string;
+  beneficiaryCount: number;
+  requestedMealQuantity: number;
+  committedMealQuantity: number;
+  receivedMealQuantity: number;
+  remainingUncommittedQuantity: number;
+  foodCategory: string;
+  dietaryPreference: DietaryType | 'ANY';
+  allergenRestrictions: string[];
+  urgencyLevel: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  requiredBefore: string;
+  collectionAddress: string;
+  city: string;
+  area: string;
+  latitude: number;
+  longitude: number;
+  maximumCollectionDistance: number;
+  storageCapacity: number;
+  storageConditions: string[];
+  transportationAvailable: boolean;
+  preferredFulfillmentMethod: DonationFulfillmentMethod;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SellerMatchedRequest extends FoodRequest {
+  distanceKm: number;
+  remainingMinutes: number;
+  eligibleSurplusMeals: number;
+  matchScore: number;
+  matchReasons: string[];
+}
+
+export interface DonationOffer {
+  id: string;
+  requestId: string;
+  ngoId: string;
+  ngoOwnerId: string;
+  ngoName: string;
+  sellerId: string;
+  sellerOwnerId: string;
+  sellerName: string;
+  sellerType: 'RESTAURANT' | 'FESTIVAL';
+  foodListingIds: string[];
+  offeredQuantity: number;
+  acceptedQuantity: number;
+  fulfilledQuantity: number;
+  foodDescription: string;
+  dietaryType: DietaryType;
+  preparedAt: string;
+  storageCondition: string;
+  ingredients: string[];
+  allergens: string[];
+  packagingInfo: string;
+  safeConsumptionDeadline: string;
+  latestPickupTime: string;
+  fulfillmentMethod: DonationFulfillmentMethod;
+  scheduledCollectionAt?: string;
+  status: string;
+  deliveryId?: string;
+  conversationId?: string;
+  qrTokenCode?: string;
+  otp?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface DeliveryLocationPoint {

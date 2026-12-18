@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Coins, HeartHandshake, Leaf, Scale } from 'lucide-react';
+import { FiDollarSign } from 'react-icons/fi';
+import { LuHeartHandshake, LuLeaf, LuScale } from 'react-icons/lu';
 import { apiRequest } from '../services/api';
 import { ImpactResponse } from '../types/api';
 
@@ -33,7 +34,7 @@ export const ImpactPage: React.FC = () => {
       {/* Measured Values */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-emerald-950/10 bg-white p-5 shadow-sm">
-          <Leaf className="h-6 w-6 text-primary" />
+          <LuLeaf className="h-6 w-6 text-primary" />
           <div className="mt-2 text-xs font-semibold uppercase text-ink/60">Measured Meals Rescued</div>
           <div className="font-display text-3xl font-extrabold text-primary-dark">
             {impact.measured.totalMealsRescued}
@@ -44,7 +45,7 @@ export const ImpactPage: React.FC = () => {
         </div>
 
         <div className="rounded-2xl border border-emerald-950/10 bg-white p-5 shadow-sm">
-          <Coins className="h-6 w-6 text-secondary" />
+          <FiDollarSign className="h-6 w-6 text-secondary" />
           <div className="mt-2 text-xs font-semibold uppercase text-ink/60">Measured Customer Savings</div>
           <div className="font-display text-3xl font-extrabold text-ink">
             ₹{impact.measured.customerMoneySavedInr}
@@ -55,7 +56,7 @@ export const ImpactPage: React.FC = () => {
         </div>
 
         <div className="rounded-2xl border border-emerald-950/10 bg-white p-5 shadow-sm">
-          <Scale className="h-6 w-6 text-emerald-700" />
+          <LuScale className="h-6 w-6 text-emerald-700" />
           <div className="mt-2 text-xs font-semibold uppercase text-ink/60">Estimated Waste Avoided</div>
           <div className="font-display text-3xl font-extrabold text-emerald-800">
             {impact.estimated.foodWasteAvoidedKg} kg
@@ -66,7 +67,7 @@ export const ImpactPage: React.FC = () => {
         </div>
 
         <div className="rounded-2xl border border-emerald-950/10 bg-white p-5 shadow-sm">
-          <HeartHandshake className="h-6 w-6 text-primary" />
+          <LuHeartHandshake className="h-6 w-6 text-primary" />
           <div className="mt-2 text-xs font-semibold uppercase text-ink/60">Estimated CO2e Avoided</div>
           <div className="font-display text-3xl font-extrabold text-primary">
             {impact.estimated.co2eAvoidedKg} kg

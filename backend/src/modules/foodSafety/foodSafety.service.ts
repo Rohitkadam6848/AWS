@@ -1,6 +1,10 @@
 import { dbStore } from '../../db/localStore.js';
 import { AppError, generateId, nowIso } from '../../shared/utils.js';
 import { FoodBatch, FoodListing, User } from '../../types/domain.js';
+import {
+  createNotificationInTransaction,
+  notifyAdminsInTransaction,
+} from '../notifications/notification.service.js';
 
 export function assertListingIsSafeForAction(
   listing: FoodListing,
@@ -53,7 +57,7 @@ export function recallFoodListing(listingId: string, actor: User, reason: string
       batch.updatedAt = now;
     }
 
-    // Notify customers who ordered from this batch
+    // Notify customers and NGOs who ordered or claimed from this batch
     const impactedCustomers = new Set<string>();
     for (const order of Object.values(draft.orders)) {
       if (order.items.some((item) => item.itemId === listingId || item.batchId === listing.batchId)) {
@@ -62,18 +66,67 @@ export function recallFoodListing(listingId: string, actor: User, reason: string
     }
 
     for (const customerId of impactedCustomers) {
-      const notifId = generateId('notif');
-      draft.notifications[notifId] = {
-        id: notifId,
-        userId: customerId,
-        type: 'SAFETY_RECALL',
+      createNotificationInTransaction(draft, {
+        recipientUserId: customerId,
+        recipientRole: 'CUSTOMER',
+        senderUserId: actor.id,
+        type: 'FOOD_RECALL_ALERT',
         title: `URGENT Food Safety Recall: ${listing.title}`,
         message: `Batch ${listing.batchId} from ${listing.sellerName} has been recalled: ${reason}. Do not consume; contact support for a full refund.`,
-        read: false,
+        resourceType: 'LISTING',
+        resourceId: listingId,
+        actionUrl: '/orders',
+        priority: 'CRITICAL',
+        deduplicationKey: `recall_${listingId}_${customerId}`,
         metadata: { listingId, batchId: listing.batchId },
-        createdAt: now,
-      };
+      });
     }
+
+    const impactedNgos = new Set<string>();
+    for (const claim of Object.values(draft.donationClaims)) {
+      if (claim.listingId === listingId || claim.batchId === listing.batchId) {
+        impactedNgos.add(claim.ngoOwnerId);
+      }
+    }
+    for (const offer of Object.values(draft.donationOffers)) {
+      if (
+        offer.foodListingIds.includes(listingId) ||
+        offer.batchAllocations.some((b) => b.batchId === listing.batchId)
+      ) {
+        if (offer.status === 'PENDING' || offer.status === 'ACCEPTED') {
+          offer.status = 'CANCELLED';
+          offer.updatedAt = now;
+        }
+        impactedNgos.add(offer.ngoOwnerId);
+      }
+    }
+    for (const ngoOwnerId of impactedNgos) {
+      createNotificationInTransaction(draft, {
+        recipientUserId: ngoOwnerId,
+        recipientRole: 'NGO_PARTNER',
+        senderUserId: actor.id,
+        type: 'FOOD_RECALL_ALERT',
+        title: `URGENT Donation Recall: ${listing.title}`,
+        message: `Batch ${listing.batchId} from ${listing.sellerName} has been recalled: ${reason}. Do not distribute.`,
+        resourceType: 'LISTING',
+        resourceId: listingId,
+        actionUrl: '/ngo/offers',
+        priority: 'CRITICAL',
+        deduplicationKey: `recall_${listingId}_${ngoOwnerId}`,
+      });
+    }
+
+    notifyAdminsInTransaction(draft, {
+      senderUserId: actor.id,
+      type: 'FOOD_RECALL_TRIGGERED',
+      title: `Food Recall Triggered: ${listing.title}`,
+      message: `Batch ${listing.batchId} recalled by ${actor.name}: ${reason}.`,
+      resourceType: 'LISTING',
+      resourceId: listingId,
+      actionUrl: '/admin/safety',
+      priority: 'CRITICAL',
+      deduplicationKey: `recall_admin_${listingId}`,
+    });
 
     draft.auditLogs.push({
       id: generateId('audit'),

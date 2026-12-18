@@ -204,25 +204,32 @@ export function recordDeliveryLocation(deliveryId: string, actor: User, input: L
 export function getOrderTrackingSnapshot(orderId: string, actor: User) {
   const state = dbStore.getState();
   const order = state.orders[orderId];
-  if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found');
+  const offer = !order ? state.donationOffers[orderId] : undefined;
 
-  const job = order.deliveryId ? state.deliveries[order.deliveryId] : undefined;
+  if (!order && !offer) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order or donation not found');
+
+  const deliveryId = order ? order.deliveryId : offer?.deliveryId;
+  const job = deliveryId ? state.deliveries[deliveryId] : undefined;
+  const ownerCustomerId = order ? order.customerId : offer!.ngoOwnerId;
+  const ownerSellerId = order ? order.sellerOwnerId : offer!.sellerOwnerId;
+  const currentStatus = order ? order.status : offer!.status;
+
   if (
     actor.role !== 'ADMIN' &&
-    order.customerId !== actor.id &&
-    order.sellerOwnerId !== actor.id &&
+    ownerCustomerId !== actor.id &&
+    ownerSellerId !== actor.id &&
     job?.partnerId !== actor.id
   ) {
-    throw new AppError(403, 'TRACKING_FORBIDDEN', 'Not authorized to track this order');
+    throw new AppError(403, 'TRACKING_FORBIDDEN', 'Not authorized to track this delivery');
   }
 
-  const isCompletedOrCancelled = ['DELIVERED', 'COLLECTED', 'CANCELLED', 'REFUNDED'].includes(
-    order.status
+  const isCompletedOrCancelled = ['DELIVERED', 'COLLECTED', 'CANCELLED', 'REFUNDED', 'EXPIRED'].includes(
+    currentStatus
   );
 
   const partnerProfile = job?.partnerId ? state.deliveryPartners[job.partnerId] : undefined;
   const conversation = Object.values(state.conversations).find(
-    (c) => c.orderId === order.id && c.status !== 'REVOKED'
+    (c) => c.orderId === orderId && c.status !== 'REVOKED'
   );
 
   // Security rule: never expose live partner location outside active assigned deliveries
@@ -246,7 +253,31 @@ export function getOrderTrackingSnapshot(orderId: string, actor: User) {
         : [];
 
   return {
-    order,
+    order: order || {
+      id: offer!.id,
+      customerId: offer!.ngoOwnerId,
+      customerName: offer!.ngoName,
+      sellerId: offer!.sellerId,
+      sellerName: offer!.sellerName,
+      orderType: 'DONATION_OFFER',
+      fulfillmentType: 'DELIVERY',
+      items: [
+        {
+          itemId: offer!.id,
+          title: offer!.foodDescription,
+          quantity: offer!.acceptedQuantity,
+          unitOriginalPrice: 0,
+          unitLockedPrice: 0,
+          dietaryType: offer!.dietaryType,
+        },
+      ],
+      totalAmount: 0,
+      status: offer!.status,
+      paymentMethod: 'DONATION',
+      paymentStatus: 'PAID',
+      statusHistory: [{ status: offer!.status, timestamp: offer!.updatedAt }],
+      createdAt: offer!.createdAt,
+    },
     delivery: job
       ? {
           id: job.id,
@@ -257,8 +288,8 @@ export function getOrderTrackingSnapshot(orderId: string, actor: User) {
           distanceKm: job.distanceKm,
           remainingDistanceKm: job.remainingDistanceKm ?? job.distanceKm,
           safeDeadline: job.safeDeadline,
-          deliveryOtp: order.customerId === actor.id || actor.role === 'ADMIN' ? job.deliveryOtp : undefined,
-          pickupOtp: job.partnerId === actor.id || order.sellerOwnerId === actor.id || actor.role === 'ADMIN' ? job.pickupOtp : undefined,
+          deliveryOtp: ownerCustomerId === actor.id || actor.role === 'ADMIN' ? job.deliveryOtp : undefined,
+          pickupOtp: job.partnerId === actor.id || ownerSellerId === actor.id || actor.role === 'ADMIN' ? job.pickupOtp : undefined,
           latestLocation: exposedLatestLocation,
           isGpsStale,
           safetyDelayAlert: job.safetyDelayAlert || null,

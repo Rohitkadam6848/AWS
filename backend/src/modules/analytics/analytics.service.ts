@@ -11,13 +11,14 @@ import { ImpactRecord } from '../../types/domain.js';
 export function recordImpactInTransaction(
   draft: DatabaseState,
   params: {
-    sourceType: 'ORDER' | 'DONATION';
+    sourceType: 'ORDER' | 'DONATION' | 'DONATION_OFFER';
     sourceId: string;
     channel: 'SOLD' | 'DONATED';
     customerId?: string;
     sellerId: string;
     festivalId?: string;
     ngoId?: string;
+    requestId?: string;
     mealsRescued: number;
     customerSavingsInr: number;
     sellerRecoveredInr: number;
@@ -45,6 +46,7 @@ export function recordImpactInTransaction(
     sellerId: params.sellerId,
     festivalId: params.festivalId,
     ngoId: params.ngoId,
+    requestId: params.requestId,
     mealsRescued: params.mealsRescued,
     customerSavingsInr: Math.round(params.customerSavingsInr),
     sellerRecoveredInr: Math.round(params.sellerRecoveredInr),

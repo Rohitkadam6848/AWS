@@ -19,3 +19,7 @@
 6. **Auditability & Redaction:**
    - Sensitive fields (`passwordHash`, tokens, webhook secrets) are stripped from API responses and structured logs.
    - Admin approvals, recalls, and order status transitions emit immutable `AuditLog` entries.
+7. **Notification & Socket.IO Session Isolation:**
+   - Every notification is keyed to an explicit server-derived `recipientUserId` from the verified JWT; cross-user reads/updates/deletes return `403`.
+   - Socket.IO handshakes require a valid JWT and auto-join only `user:<authenticatedUserId>`; logout and account switching disconnect the active socket and clear Redux notification caches.
+   - Private NGO beneficiary counts/addresses are sanitized when exposing requests to sellers.

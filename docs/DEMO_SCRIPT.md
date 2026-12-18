@@ -24,6 +24,9 @@
   3. Trigger **Sell-to-Donate Engine** as the donation cutoff approaches: remaining eligible meals are matched to **Hope Foundation Pune NGO** (`ngo@feastsave.in`), which claims and collects via QR.
 - **Narration:** "Before safe food expires, FeastSave's Sell-to-Donate workflow automatically matches remaining unreserved inventory to verified NGOs by distance, storage capacity, and transport availability."
 
-### [2:25 – 3:00] Act 4: Live Impact Dashboard, Safety Guardrails & AWS Architecture
-- **Visual:** Open **Impact Dashboard** showing rescued meals (sold vs. donated without double counting), INR saved, revenue recovered, and estimated CO2e avoided; plus **ML Surplus Forecast** and **Safety Recall** demo blocking expired/recalled food. Show AWS SAM architecture diagram.
-- **Narration:** "Only fulfilled rescues update our Impact Dashboard. Powered by AWS Lambda, API Gateway, DynamoDB Transactions, Cognito, S3, EventBridge, and Python ML forecasting — FeastSave helps us *Save Food, Save Money, and Celebrate Responsibly.*"
+### [2:25 – 3:00] Act 4: Two-Way NGO Food Request (40 + 35 + 25 = 100), Safety Guardrails & Impact
+- **Visual:**
+  1. **NGO Partner** (`ngo@feastsave.in`) creates a 100-meal vegetarian Christmas request inside the dedicated **NGO Hub** layout.
+  2. **Deccan Spice Atelier** (`seller@feastsave.in`, 40 meals), **Sahyadri Green Kitchen** (`seller2@feastsave.in`, 35 meals), and **Christmas Gala Organizer** (`christmas@feastsave.in`, 25 meals) receive personalized notifications and submit donation offers.
+  3. NGO accepts all 3 atomically (`FULLY_COMMITTED`), verifies single-use QR/OTPs (`FULFILLED`), and opens the **Impact Dashboard** showing zero double-counting — while **Admin** verifies private notification isolation.
+- **Narration:** "Whether customers buy surplus meals, chat live with riders, resolve issues via FeastSave Assist, or NGOs rally multiple kitchens to fulfill 100 community meals — FeastSave helps us *Save Food, Save Money, and Celebrate Responsibly.*"

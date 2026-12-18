@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ShoppingCart, Star } from 'lucide-react';
+import { FiShoppingCart, FiStar } from 'react-icons/fi';
 import { useDispatch } from 'react-redux';
 import { apiRequest } from '../services/api';
 import { addToCart } from '../store/store';
@@ -60,7 +60,7 @@ export const RegularFoodPage: React.FC = () => {
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-base font-bold">{rest.name}</h2>
                 <span className="inline-flex items-center gap-1 rounded-full bg-primary-light px-2 py-0.5 text-xs font-bold text-primary-dark">
-                  <Star className="h-3 w-3" /> {rest.rating}
+                  <FiStar className="h-3 w-3" /> {rest.rating}
                 </span>
               </div>
               <p className="mt-1 text-xs text-ink/65">
@@ -121,7 +121,7 @@ export const RegularFoodPage: React.FC = () => {
                         }}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary-dark"
                       >
-                        <ShoppingCart className="h-3.5 w-3.5" /> Add
+                        <FiShoppingCart className="h-3.5 w-3.5" /> Add
                       </button>
                     </div>
                   </div>

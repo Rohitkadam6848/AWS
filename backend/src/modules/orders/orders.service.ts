@@ -19,6 +19,7 @@ import {
 import { recordImpactInTransaction } from '../analytics/analytics.service.js';
 import { evaluateFulfillmentFeasibility } from '../delivery/delivery.feasibility.js';
 import { assertListingIsSafeForAction } from '../foodSafety/foodSafety.service.js';
+import { createNotificationInTransaction } from '../notifications/notification.service.js';
 import { evaluateDynamicPrice } from '../pricing/pricing.service.js';
 
 export const VALID_ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
@@ -358,17 +359,34 @@ export function createOrderAtomic(customer: User, input: CreateOrderInput, now: 
     draft.orders[orderId] = order;
     draft.idempotencyKeys[idemKey] = orderId;
 
-    const notifId = generateId('notif');
-    draft.notifications[notifId] = {
-      id: notifId,
-      userId: quote.sellerOwnerId,
-      type: 'ORDER',
+    createNotificationInTransaction(draft, {
+      recipientUserId: quote.sellerOwnerId,
+      recipientRole: order.sellerType === 'FESTIVAL' ? 'FESTIVAL_ORGANIZER' : 'RESTAURANT_PARTNER',
+      senderUserId: customer.id,
+      type: order.sellerType === 'FESTIVAL' ? 'NEW_FESTIVAL_ORDER' : 'NEW_ORDER',
       title: `New ${input.fulfillmentType} Order #${orderId}`,
       message: `${customer.name} ordered ${quote.items.map((i) => `${i.quantity}x ${i.title}`).join(', ')}`,
-      read: false,
+      resourceType: 'ORDER',
+      resourceId: orderId,
+      actionUrl: order.sellerType === 'FESTIVAL' ? '/festival/orders' : '/restaurant/orders',
+      priority: 'HIGH',
+      deduplicationKey: `order_new_${orderId}`,
       metadata: { orderId },
-      createdAt: nowStr,
-    };
+    });
+
+    createNotificationInTransaction(draft, {
+      recipientUserId: customer.id,
+      recipientRole: 'CUSTOMER',
+      type: 'ORDER_CONFIRMED',
+      title: `Order #${orderId} Placed`,
+      message: `Your ${input.fulfillmentType.toLowerCase()} order from ${quote.sellerName} is ${initialStatus}.`,
+      resourceType: 'ORDER',
+      resourceId: orderId,
+      actionUrl: input.fulfillmentType === 'DELIVERY' ? `/orders/${orderId}/track` : '/orders',
+      priority: 'MEDIUM',
+      deduplicationKey: `order_cust_${orderId}`,
+      metadata: { orderId },
+    });
 
     draft.auditLogs.push({
       id: generateId('audit'),
@@ -411,6 +429,28 @@ export function transitionOrderStatus(orderId: string, actor: User, nextStatus: 
     order.status = nextStatus;
     order.updatedAt = now;
     order.statusHistory.push({ status: nextStatus, timestamp: now, note });
+
+    const custType =
+      nextStatus === 'ACCEPTED'
+        ? 'ORDER_ACCEPTED'
+        : nextStatus === 'PREPARING'
+          ? 'ORDER_PREPARING'
+          : nextStatus === 'READY_FOR_PICKUP' && order.fulfillmentType === 'TAKEAWAY'
+            ? 'TAKEAWAY_READY'
+            : `ORDER_${nextStatus}`;
+    createNotificationInTransaction(draft, {
+      recipientUserId: order.customerId,
+      recipientRole: 'CUSTOMER',
+      senderUserId: actor.id,
+      type: custType,
+      title: `Order #${order.id}: ${nextStatus.replace(/_/g, ' ')}`,
+      message: `Your order from ${order.sellerName} is now ${nextStatus.replace(/_/g, ' ')}.`,
+      resourceType: 'ORDER',
+      resourceId: order.id,
+      actionUrl: order.fulfillmentType === 'DELIVERY' ? `/orders/${order.id}/track` : '/orders',
+      priority: nextStatus === 'READY_FOR_PICKUP' ? 'HIGH' : 'MEDIUM',
+      deduplicationKey: `order_status_${order.id}_${nextStatus}`,
+    });
 
     if (nextStatus === 'DELIVERED' || nextStatus === 'COLLECTED') {
       const mealsCount = order.items.reduce((s, i) => s + i.quantity, 0);
